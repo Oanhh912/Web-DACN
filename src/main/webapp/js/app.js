@@ -293,7 +293,7 @@ function showStockLimitPopup(bookTitle, availableStock) {
                 <div class="stock-limit-icon-wrap">
                     <i class="fas fa-triangle-exclamation"></i>
                 </div>
-                <h3 class="stock-limit-title" id="stockLimitModalTitle">Số lượng trong kho không đủ</h3>
+                <h3 class="stock-limit-title" id="stockLimitModalTitle">Số lượng sách không đủ</h3>
                 <p class="stock-limit-msg" id="stockLimitModalMsg"></p>
                 <div class="stock-limit-actions">
                     <button type="button" class="btn-stock-limit-ok" onclick="closeStockLimitModal()">Đã hiểu</button>
@@ -311,14 +311,14 @@ function showStockLimitPopup(bookTitle, availableStock) {
 
     const msgEl = document.getElementById('stockLimitModalMsg');
     if (msgEl) {
-        msgEl.innerHTML = `Rất tiếc, số lượng sản phẩm trong kho không đủ để đáp ứng yêu cầu của bạn.`;
+        msgEl.innerHTML = `Rất tiếc, số lượng sách không đủ để đáp ứng yêu cầu của bạn.`;
     }
 
     backdrop.style.display = 'flex';
     document.body.style.overflow = 'hidden';
 
     if (typeof showToast === 'function') {
-        showToast(`⚠️ Số lượng sản phẩm trong kho không đủ!`);
+        showToast(`⚠️ Số lượng sách không đủ!`);
     }
 }
 
@@ -1006,7 +1006,7 @@ function updateEmptyState(visibleCount, keyword) {
         emptyElem.style.display = 'flex';
         emptyElem.innerHTML = `
             <div class="empty-icon-wrap"><i class="fas fa-book-open"></i></div>
-            <h3 class="empty-title">Không tìm thấy sản phẩm phù hợp</h3>
+            <h3 class="empty-title">Không có sách phù hợp với tiêu chí đã chọn</h3>
             <div class="empty-ai-suggestion">
                 <div class="empty-ai-msg" onclick="openChatbot('Gợi ý sách cho tôi${keyword ? ': ' + escapeHtml(keyword) : ''}')">
                     <i class="fas fa-robot ai-robot-icon"></i>
@@ -1351,9 +1351,31 @@ function buyNowFromModal() {
     }
     const input = document.getElementById('modalQty') || document.getElementById('modalQuantity');
     const qty = input ? (parseInt(input.value) || 1) : 1;
-    addToCart(currentModalBook.id, qty);
+    const stock = currentModalBook.stock !== undefined ? currentModalBook.stock : 999;
+    if (qty > stock) {
+        if (typeof showStockLimitPopup === 'function') {
+            showStockLimitPopup(currentModalBook.title, stock);
+        } else {
+            showToast(`Số lượng sách trong kho chỉ còn ${stock} cuốn!`);
+        }
+        return;
+    }
+
+    const buyNowItem = {
+        id: currentModalBook.id,
+        code: currentModalBook.code || ('MS' + String(currentModalBook.id).padStart(3, '0')),
+        title: currentModalBook.title,
+        author: currentModalBook.author || 'Nhiều tác giả',
+        publisher: currentModalBook.publisher || 'NXB Tri Thức',
+        category: currentModalBook.category || 'Tổng hợp',
+        price: currentModalBook.price || 0,
+        formattedPrice: currentModalBook.formattedPrice || formatVNCurrency(currentModalBook.price || 0),
+        image: currentModalBook.image || '',
+        quantity: qty
+    };
+    sessionStorage.setItem('bookstore_buy_now', JSON.stringify(buyNowItem));
     closeQuickView();
-    window.location.href = 'checkout';
+    window.location.href = `/checkout?buyNow=true&bookId=${currentModalBook.id}&quantity=${qty}`;
 }
 
 function notifyOutOfStockFromModal() {
@@ -1373,16 +1395,129 @@ function notifyOutOfStock(title) {
    ========================================================================== */
 let chatbotToggleLock = false;
 
+function getOrCreateChatbotGuestId() {
+    let gid = localStorage.getItem('bookora_chatbot_guest_id');
+    if (!gid) {
+        gid = 'guest_' + Date.now() + '_' + Math.random().toString(36).substring(2, 10);
+        localStorage.setItem('bookora_chatbot_guest_id', gid);
+    }
+    return gid;
+}
+
+function getChatbotSessionCode() {
+    return localStorage.getItem('bookora_chatbot_session_code') || '';
+}
+
+function setChatbotSessionCode(code) {
+    if (code) {
+        localStorage.setItem('bookora_chatbot_session_code', code);
+    }
+}
+
+function ensureChatbotWidgetDOM() {
+    // 1. Kiểm tra và tự động chèn FAB nếu chưa có trong DOM
+    if (!document.getElementById('chatbotFab')) {
+        const fab = document.createElement('button');
+        fab.type = 'button';
+        fab.className = 'chatbot-fab';
+        fab.id = 'chatbotFab';
+        fab.title = 'Trò chuyện với Trợ lý AI Bookora';
+        fab.onclick = toggleChatbot;
+        fab.innerHTML = `
+            <img src="images/chatbot-mascot.jpg" alt="Trợ lý AI Bookora" class="chatbot-fab-img" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=100';">
+            <span class="chatbot-fab-badge">AI</span>
+        `;
+        document.body.appendChild(fab);
+    }
+
+    // 2. Kiểm tra và tự động chèn cửa sổ Chatbot nếu chưa có trong DOM
+    if (!document.getElementById('chatbotWindow')) {
+        const win = document.createElement('div');
+        win.className = 'chatbot-window';
+        win.id = 'chatbotWindow';
+        win.innerHTML = `
+            <div class="chatbot-header">
+                <div class="chatbot-header-info">
+                    <div class="chatbot-avatar">
+                        <i class="fas fa-brain"></i>
+                    </div>
+                    <div class="chatbot-title">
+                        <h4>Bookora AI Assistant</h4>
+                        <span>Trợ lý tư vấn sách 24/7</span>
+                    </div>
+                </div>
+                <button type="button" class="chatbot-close-btn" onclick="closeChatbot()" title="Đóng">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="chatbot-messages" id="chatbotMessages">
+                <div class="chat-bubble chat-bubble-ai default-welcome-msg">
+                    Xin chào quý độc giả! 👋 Tôi là <strong>Bookora AI Assistant</strong>. Tôi có thể giúp bạn tìm kiếm sách theo thể loại, gợi ý sách theo tác giả, kiểm tra tình trạng tồn kho hoặc tư vấn khuyến mãi hot. Bạn đang tìm cuốn sách nào?
+                </div>
+            </div>
+            <div class="chatbot-prompts-bar">
+                <span class="chat-prompt-chip" onclick="sendChatbotPrompt('Gợi ý sách văn học kinh điển')">📚 Sách Văn học</span>
+                <span class="chat-prompt-chip" onclick="sendChatbotPrompt('Tìm sách lập trình công nghệ')">💻 Sách Công nghệ</span>
+                <span class="chat-prompt-chip" onclick="sendChatbotPrompt('Sách tư duy tài chính kinh tế')">📈 Sách Kinh tế</span>
+                <span class="chat-prompt-chip" onclick="sendChatbotPrompt('Các chương trình khuyến mãi hiện có')">🎁 Khuyến mãi</span>
+                <span class="chat-prompt-chip" onclick="sendChatbotPrompt('Kiểm tra sách nào đang hết hàng?')">📦 Tồn kho</span>
+            </div>
+            <div class="chatbot-input-wrap">
+                <input type="text" id="chatbotInput" class="chatbot-input" placeholder="Hỏi AI về sách, tác giả, giá tiền..." onkeydown="if(event.key==='Enter') sendChatbotMessage()">
+                <button type="button" class="btn-chatbot-send" id="btnChatbotSend" onclick="sendChatbotMessage()" title="Gửi tin nhắn">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        `;
+        document.body.appendChild(win);
+    }
+}
+
+async function loadChatbotSessionHistory() {
+    const guestId = getOrCreateChatbotGuestId();
+    const sessionCode = getChatbotSessionCode();
+    try {
+        const res = await fetch(`/api/chatbot/session?sessionCode=${encodeURIComponent(sessionCode)}&guestId=${encodeURIComponent(guestId)}`);
+        if (res.ok) {
+            const data = await res.json();
+            if (data.sessionCode) {
+                setChatbotSessionCode(data.sessionCode);
+            }
+            if (data.messages && data.messages.length > 0) {
+                renderChatbotHistoryList(data.messages);
+            }
+        }
+    } catch (e) {
+        console.warn('[Bookora AI] Error loading session history:', e);
+    }
+}
+
+function renderChatbotHistoryList(messages) {
+    const container = document.getElementById('chatbotMessages');
+    if (!container) return;
+
+    // Xóa tin nhắn mặc định ban đầu nếu có lịch sử thực tế
+    container.innerHTML = '';
+
+    messages.forEach(msg => {
+        const isUser = msg.sender === 'user' || msg.sender === 'KHACH_HANG';
+        if (isUser) {
+            appendChatBubble('user', escapeHtml(msg.content));
+        } else {
+            appendChatBubble('ai', msg.content);
+        }
+    });
+    container.scrollTop = container.scrollHeight;
+}
+
 function toggleChatbot() {
     if (chatbotToggleLock) return;
     chatbotToggleLock = true;
     setTimeout(() => { chatbotToggleLock = false; }, 250);
 
+    ensureChatbotWidgetDOM();
     const windowEl = document.getElementById('chatbotWindow');
-    if (!windowEl) {
-        console.warn('[Bookora AI] chatbotWindow element not found in DOM');
-        return;
-    }
+    if (!windowEl) return;
 
     const isCurrentlyOpen = windowEl.classList.contains('active') || windowEl.classList.contains('open') || windowEl.style.display === 'flex';
     if (isCurrentlyOpen) {
@@ -1395,6 +1530,8 @@ function toggleChatbot() {
         console.log('[Bookora AI] Chatbot window opened');
         const input = document.getElementById('chatbotInput');
         if (input) setTimeout(() => input.focus(), 150);
+        const container = document.getElementById('chatbotMessages');
+        if (container) container.scrollTop = container.scrollHeight;
     }
 }
 
@@ -1407,21 +1544,28 @@ function closeChatbot() {
 }
 
 function openChatbot(initialPrompt = '') {
+    ensureChatbotWidgetDOM();
     const windowEl = document.getElementById('chatbotWindow');
     if (windowEl) {
         windowEl.classList.add('active', 'open');
         windowEl.style.display = 'flex';
     }
+    const container = document.getElementById('chatbotMessages');
+    if (container) container.scrollTop = container.scrollHeight;
+
     if (initialPrompt) {
         const input = document.getElementById('chatbotInput');
         if (input) input.value = initialPrompt;
         sendChatbotMessage();
+    } else {
+        const input = document.getElementById('chatbotInput');
+        if (input) setTimeout(() => input.focus(), 150);
     }
 }
 
 function initChatbotWidget() {
-    // Không gắn thêm addEventListener cho fab vì nút đã có onclick="toggleChatbot()" trên HTML,
-    // tránh kích hoạt kép (double invocation) làm đóng mở trong cùng một thao tác click.
+    ensureChatbotWidgetDOM();
+    loadChatbotSessionHistory();
     console.log('[Bookora AI] Chatbot widget initialized successfully');
 }
 
@@ -1443,6 +1587,9 @@ window.onCartInputQtyChange = onCartInputQtyChange;
 window.onCartInputQtyBlur = onCartInputQtyBlur;
 window.addToCart = addToCart;
 window.removeFromCart = removeFromCart;
+window.confirmRemoveFromCart = confirmRemoveFromCart;
+window.confirmExecuteCartRemove = confirmExecuteCartRemove;
+window.closeCartRemoveModal = closeCartRemoveModal;
 window.changeCartItemQty = changeCartItemQty;
 window.proceedToCheckout = proceedToCheckout;
 window.checkoutCart = checkoutCart;
@@ -1456,16 +1603,35 @@ function sendChatbotPrompt(promptText) {
 async function sendChatbotMessage() {
     const input = document.getElementById('chatbotInput');
     const messagesContainer = document.getElementById('chatbotMessages');
+    const sendBtn = document.getElementById('btnChatbotSend');
     if (!input || !messagesContainer) return;
 
     const messageText = input.value.trim();
-    if (!messageText) return;
+
+    // TRƯỜNG HỢP 1: Người dùng gửi câu hỏi trống hoặc không hợp lệ
+    const hasAlphanumeric = /[a-zA-Z0-9À-ỹà-ỹ]/.test(messageText);
+    if (!messageText || !hasAlphanumeric) {
+        if (messageText) {
+            appendChatBubble('user', escapeHtml(messageText));
+        }
+        appendChatBubble('ai', 'Vui lòng nhập câu hỏi hợp lệ');
+        if (typeof showToast === 'function') {
+            showToast('Vui lòng nhập câu hỏi hợp lệ', 'warning');
+        }
+        input.value = '';
+        input.focus();
+        return;
+    }
 
     // 1. Thêm bubble tin nhắn của người dùng
     appendChatBubble('user', escapeHtml(messageText));
     input.value = '';
 
-    // 2. Thêm bubble loading của AI
+    // Khóa ô nhập và nút gửi trong khi chờ phản hồi AI
+    input.disabled = true;
+    if (sendBtn) sendBtn.disabled = true;
+
+    // 2. Thêm bubble loading của AI (trạng thái đang xử lý)
     const loadingId = 'ai-loading-' + Date.now();
     const loadingBubble = document.createElement('div');
     loadingBubble.id = loadingId;
@@ -1476,20 +1642,54 @@ async function sendChatbotMessage() {
 
     // 3. Gửi truy vấn tới backend API /api/chatbot
     try {
-        const response = await fetch(`/api/chatbot?msg=${encodeURIComponent(messageText)}`);
+        const guestId = getOrCreateChatbotGuestId();
+        const sessionCode = getChatbotSessionCode();
+
+        const response = await fetch('/api/chatbot', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json; charset=UTF-8'
+            },
+            body: JSON.stringify({
+                message: messageText,
+                sessionCode: sessionCode,
+                guestId: guestId
+            })
+        });
+
         const loadingEl = document.getElementById(loadingId);
         if (loadingEl) loadingEl.remove();
 
         if (response.ok) {
             const data = await response.json();
-            renderChatbotResponse(data);
+            if (data.sessionCode) {
+                setChatbotSessionCode(data.sessionCode);
+            }
+            if (data.errorType === 'AI_SERVICE_ERROR') {
+                appendChatBubble('ai', 'Trợ lý AI đang bận, vui lòng thử lại sau');
+            } else if (data.errorType === 'INVALID_INPUT') {
+                appendChatBubble('ai', data.message || 'Vui lòng nhập câu hỏi hợp lệ');
+            } else {
+                renderChatbotResponse(data);
+            }
         } else {
-            renderChatbotFallback(messageText);
+            const errData = await response.json().catch(() => null);
+            if (errData && errData.errorType === 'INVALID_INPUT') {
+                appendChatBubble('ai', errData.message || 'Vui lòng nhập câu hỏi hợp lệ');
+            } else {
+                appendChatBubble('ai', 'Trợ lý AI đang bận, vui lòng thử lại sau');
+            }
         }
     } catch (err) {
+        console.error('[Bookora AI] Request error:', err);
         const loadingEl = document.getElementById(loadingId);
         if (loadingEl) loadingEl.remove();
-        renderChatbotFallback(messageText);
+        appendChatBubble('ai', 'Trợ lý AI đang bận, vui lòng thử lại sau');
+    } finally {
+        input.disabled = false;
+        if (sendBtn) sendBtn.disabled = false;
+        input.focus();
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
     }
 }
 
@@ -1577,8 +1777,8 @@ function renderChatbotResponse(data) {
                     <div class="chat-rec-price-row">
                         <span class="chat-rec-price">${book.formattedPrice}</span>
                         ${book.isOutOfStock 
-                            ? `<span class="badge-tag badge-out-of-stock" style="font-size:9px; padding:1px 5px;"><i class="fas fa-circle-exclamation"></i> Hết</span>` 
-                            : `<span class="badge-tag badge-in-stock" style="font-size:9px; padding:1px 5px;"><i class="fas fa-check"></i> Còn</span>`}
+                            ? `<span class="badge-tag badge-out-of-stock" style="font-size:9px; padding:1px 5px;"><i class="fas fa-circle-exclamation"></i> Hết hàng</span>` 
+                            : `<span class="badge-tag badge-in-stock" style="font-size:9px; padding:1px 5px;"><i class="fas fa-check"></i> Còn hàng</span>`}
                     </div>
                 </div>
             </div>
@@ -1589,9 +1789,7 @@ function renderChatbotResponse(data) {
 }
 
 function renderChatbotFallback(messageText) {
-    // Trả lời thông minh offline dựa trên từ khóa nếu mất kết nối backend
-    let reply = `Cảm ơn bạn đã hỏi về "**${escapeHtml(messageText)}**". Bạn có thể tìm thấy rất nhiều tác phẩm kinh điển tại Bookora, ví dụ như **Nhà Giả Kim**, **Đắc Nhân Tâm**, hoặc **Thói Quen Nguyên Tử**. Bạn có muốn xem thêm chi tiết không?`;
-    appendChatBubble('ai', reply);
+    appendChatBubble('ai', 'Trợ lý AI đang bận, vui lòng thử lại sau');
 }
 
 /* ==========================================================================
@@ -1932,11 +2130,110 @@ function renderCartPopoverItems() {
     totalVal.textContent = formatVNCurrency(total);
 }
 
+let pendingRemoveBookId = null;
+let pendingQtyInput = null;
+
 function removeFromCart(bookId) {
+    confirmRemoveFromCart(bookId);
+}
+
+function confirmRemoveFromCart(bookId, inputElement = null) {
+    const item = cart.find(i => i.id == bookId);
+    if (!item) return;
+
+    pendingRemoveBookId = bookId;
+    pendingQtyInput = inputElement;
+
+    showCartRemoveModal(item);
+}
+
+function showCartRemoveModal(item) {
+    let backdrop = document.getElementById('cartRemoveModalBackdrop');
+    if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.id = 'cartRemoveModalBackdrop';
+        backdrop.className = 'cart-remove-modal-backdrop';
+        backdrop.innerHTML = `
+            <div class="cart-remove-modal" role="dialog" aria-modal="true" aria-labelledby="cartRemoveModalTitle">
+                <button type="button" class="cart-remove-modal-close" onclick="closeCartRemoveModal()" title="Đóng">&times;</button>
+                <div class="cart-remove-icon-wrap">
+                    <i class="fas fa-trash-can"></i>
+                </div>
+                <h3 class="cart-remove-title" id="cartRemoveModalTitle">Xác nhận xóa sản phẩm</h3>
+                <p class="cart-remove-msg" id="cartRemoveModalMsg"></p>
+                <div class="cart-remove-book-preview" id="cartRemoveBookPreview">
+                    <img id="cartRemoveBookImg" src="" alt="Bìa sách" class="cart-remove-book-img">
+                    <div class="cart-remove-book-info">
+                        <h5 id="cartRemoveBookTitle"></h5>
+                        <span id="cartRemoveBookPrice"></span>
+                    </div>
+                </div>
+                <div class="cart-remove-actions">
+                    <button type="button" class="btn-cart-remove-cancel" onclick="closeCartRemoveModal()">
+                        <i class="fas fa-xmark"></i> Hủy thao tác
+                    </button>
+                    <button type="button" class="btn-cart-remove-confirm" onclick="confirmExecuteCartRemove()">
+                        <i class="fas fa-trash-can"></i> Xác nhận xóa
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(backdrop);
+        backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) closeCartRemoveModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && backdrop.style.display !== 'none') closeCartRemoveModal();
+        });
+    }
+
+    const titleEl = document.getElementById('cartRemoveBookTitle');
+    const priceEl = document.getElementById('cartRemoveBookPrice');
+    const imgEl = document.getElementById('cartRemoveBookImg');
+    const msgEl = document.getElementById('cartRemoveModalMsg');
+
+    if (titleEl) titleEl.textContent = item.title || 'Sách';
+    if (priceEl) priceEl.textContent = formatVNCurrency(item.price || 0) + (item.quantity > 1 ? ` (Số lượng: ${item.quantity})` : '');
+    if (imgEl) {
+        imgEl.src = item.image || 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=100';
+        imgEl.alt = item.title || 'Sách';
+    }
+    if (msgEl) {
+        msgEl.innerHTML = `Bạn có chắc chắn muốn xóa cuốn sách <strong>"${escapeHtml(item.title)}"</strong> khỏi giỏ hàng không?`;
+    }
+
+    backdrop.style.display = 'flex';
+}
+
+function confirmExecuteCartRemove() {
+    if (!pendingRemoveBookId) {
+        closeCartRemoveModal();
+        return;
+    }
+    const bookId = pendingRemoveBookId;
+    const item = cart.find(i => i.id == bookId);
+    const title = item ? item.title : 'Sách';
+
     cart = cart.filter(i => i.id != bookId);
     saveCart();
     updateCartUI();
-    showToast('Đã xóa sản phẩm khỏi giỏ hàng.');
+    closeCartRemoveModal();
+    showToast(`Đã xóa "${title}" khỏi giỏ hàng.`);
+}
+
+function closeCartRemoveModal() {
+    const backdrop = document.getElementById('cartRemoveModalBackdrop');
+    if (backdrop) {
+        backdrop.style.display = 'none';
+    }
+    if (pendingRemoveBookId && pendingQtyInput) {
+        const item = cart.find(i => i.id == pendingRemoveBookId);
+        if (item) {
+            pendingQtyInput.value = item.quantity || 1;
+        }
+    }
+    pendingRemoveBookId = null;
+    pendingQtyInput = null;
 }
 
 function proceedToCheckout() {
@@ -2056,10 +2353,7 @@ async function changeCartItemQty(bookId, delta) {
     const currentQty = parseInt(item.quantity) || 1;
     const newQty = currentQty + delta;
     if (newQty <= 0) {
-        const confirmRemove = confirm(`Bạn có chắc muốn xóa "${item.title}" khỏi giỏ hàng?`);
-        if (confirmRemove) {
-            removeFromCart(bookId);
-        }
+        confirmRemoveFromCart(bookId);
         return;
     }
 
@@ -2098,12 +2392,7 @@ async function onCartInputQtyChange(bookId, input) {
     if (!item || !input) return;
     let val = parseInt(input.value);
     if (isNaN(val) || val <= 0) {
-        const confirmRemove = confirm(`Bạn có chắc muốn xóa "${item.title}" khỏi giỏ hàng?`);
-        if (confirmRemove) {
-            removeFromCart(bookId);
-        } else {
-            input.value = item.quantity;
-        }
+        confirmRemoveFromCart(bookId, input);
         return;
     }
     const stock = await getBookStock(bookId, item);
@@ -2204,7 +2493,7 @@ function onDetailAddToCart() {
     }
 }
 
-// Mua ngay từ trang chi tiết
+// Mua ngay từ trang chi tiết (Không gộp vào giỏ hàng, chỉ mua duy nhất sách được chọn)
 function onDetailBuyNow() {
     if (!isUserLoggedIn()) {
         promptLoginRequired('mua sách ngay');
@@ -2214,10 +2503,46 @@ function onDetailBuyNow() {
     if (!infoCol) return;
     const bookId = parseInt(infoCol.getAttribute('data-id'));
     const qty = parseInt(document.getElementById('detailQuantityInput') ? document.getElementById('detailQuantityInput').value : 1) || 1;
-    if (bookId) {
-        addToCart(bookId, qty);
-        window.location.href = 'checkout';
+    if (!bookId) return;
+
+    const title = infoCol.getAttribute('data-title') || (document.querySelector('.product-detail-title') ? document.querySelector('.product-detail-title').textContent.trim() : 'Sách');
+    const price = parseFloat(infoCol.getAttribute('data-price')) || 0;
+    const formattedPrice = formatVNCurrency(price);
+    const image = infoCol.getAttribute('data-image') || (document.getElementById('detailBookImage') ? document.getElementById('detailBookImage').src : '');
+    const author = infoCol.getAttribute('data-author') || 'Nhiều tác giả';
+    const publisher = infoCol.getAttribute('data-publisher') || 'NXB Tri Thức';
+    const category = infoCol.getAttribute('data-category') || 'Tổng hợp';
+    const isbnEl = document.querySelector('.product-isbn');
+    const code = isbnEl ? isbnEl.textContent.replace('ISBN:', '').trim() : ('MS' + String(bookId).padStart(3, '0'));
+
+    const stockVal = parseInt(infoCol.getAttribute('data-stock'));
+    if (!isNaN(stockVal) && stockVal <= 0) {
+        notifyOutOfStock(title);
+        return;
     }
+    if (!isNaN(stockVal) && qty > stockVal) {
+        if (typeof showStockLimitPopup === 'function') {
+            showStockLimitPopup(title, stockVal);
+        } else {
+            showToast(`Số lượng sách trong kho chỉ còn ${stockVal} cuốn!`);
+        }
+        return;
+    }
+
+    const buyNowItem = {
+        id: bookId,
+        code: code,
+        title: title,
+        author: author,
+        publisher: publisher,
+        category: category,
+        price: price,
+        formattedPrice: formattedPrice,
+        image: image,
+        quantity: qty
+    };
+    sessionStorage.setItem('bookstore_buy_now', JSON.stringify(buyNowItem));
+    window.location.href = `/checkout?buyNow=true&bookId=${bookId}&quantity=${qty}`;
 }
 
 function toggleCartDrawer() {
@@ -2641,6 +2966,9 @@ window.saveCart = saveCart;
 window.updateCartUI = updateCartUI;
 window.renderCartPopoverItems = renderCartPopoverItems;
 window.removeFromCart = removeFromCart;
+window.confirmRemoveFromCart = confirmRemoveFromCart;
+window.confirmExecuteCartRemove = confirmExecuteCartRemove;
+window.closeCartRemoveModal = closeCartRemoveModal;
 window.proceedToCheckout = proceedToCheckout;
 window.checkoutCart = checkoutCart;
 window.initCartPage = initCartPage;
@@ -2702,7 +3030,10 @@ function loadBookReviews(bookId) {
     fetch(`/api/reviews?bookId=${bookId}`)
         .then(res => res.json())
         .then(data => {
-            if (!data.success || data.reviewCount === 0 || !data.reviews || data.reviews.length === 0) {
+            const reviews = (data && Array.isArray(data.reviews)) ? data.reviews : [];
+            const reviewCount = (data && typeof data.reviewCount === 'number') ? data.reviewCount : reviews.length;
+
+            if (!data || !data.success || reviewCount === 0 || reviews.length === 0) {
                 const avgEl = document.getElementById('detailAvgScore');
                 if (avgEl) {
                     avgEl.textContent = '—';
@@ -2728,32 +3059,78 @@ function loadBookReviews(bookId) {
                 return;
             }
 
+            // 1. Cập nhật điểm trung bình và tổng số lượng đánh giá
+            const rawAvg = (data && data.averageRating !== undefined) ? data.averageRating : 5.0;
+            const avgRating = parseFloat(rawAvg) || 5.0;
+
+            const avgEl = document.getElementById('detailAvgScore');
+            if (avgEl) {
+                avgEl.textContent = avgRating.toFixed(1);
+                avgEl.style.fontSize = '42px';
+                avgEl.style.color = '#b91c1c';
+            }
+
+            const totalEl = document.getElementById('detailTotalReviews');
+            if (totalEl) {
+                totalEl.textContent = `(${reviewCount} đánh giá hợp lệ)`;
+            }
+
+            // 2. Cập nhật hiển thị số sao trung bình
+            const starDisplay = document.getElementById('detailStarDisplay');
+            if (starDisplay) {
+                let starsHtml = '';
+                for (let s = 1; s <= 5; s++) {
+                    if (s <= Math.floor(avgRating)) {
+                        starsHtml += '<i class="fas fa-star" style="color:#f59e0b; margin-right:2px;"></i>';
+                    } else if (s - 0.5 <= avgRating) {
+                        starsHtml += '<i class="fas fa-star-half-alt" style="color:#f59e0b; margin-right:2px;"></i>';
+                    } else {
+                        starsHtml += '<i class="far fa-star" style="color:#cbd5e1; margin-right:2px;"></i>';
+                    }
+                }
+                starDisplay.innerHTML = starsHtml;
+            }
+
+            // 3. Cập nhật thanh đếm sao chi tiết (Breakdown 1-5 sao)
+            const ratingCounts = data.ratingCounts || {};
+            for (let i = 1; i <= 5; i++) {
+                const count = ratingCounts[i] !== undefined ? ratingCounts[i] : (ratingCounts[String(i)] || 0);
+                const percent = reviewCount > 0 ? Math.round((count / reviewCount) * 100) : 0;
+                const bar = document.getElementById(`barStar${i}`);
+                const cntEl = document.getElementById(`cntStar${i}`);
+                if (bar) bar.style.width = `${percent}%`;
+                if (cntEl) cntEl.textContent = `${count}`;
+            }
+
+            // 4. Render danh sách từng đánh giá của khách hàng
             let html = '';
             reviews.forEach(r => {
                 let starsHtml = '';
+                const rRating = parseInt(r.rating) || 5;
                 for (let s = 1; s <= 5; s++) {
-                    if (s <= r.rating) {
-                        starsHtml += '<i class="fas fa-star" style="color:#f59e0b;"></i>';
+                    if (s <= rRating) {
+                        starsHtml += '<i class="fas fa-star" style="color:#f59e0b; margin-right:1px;"></i>';
                     } else {
-                        starsHtml += '<i class="far fa-star" style="color:#cbd5e1;"></i>';
+                        starsHtml += '<i class="far fa-star" style="color:#cbd5e1; margin-right:1px;"></i>';
                     }
                 }
 
                 const avatarSrc = r.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150';
+                const displayName = r.fullName || r.username || 'Khách hàng';
 
                 html += `
                     <div class="review-item-card" style="padding: 16px 0; border-bottom: 1px solid #f1f5f9; display: flex; gap: 14px; align-items: flex-start;">
-                        <img src="${avatarSrc}" alt="${escapeHtml(r.fullName)}" style="width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 1px solid #e2e8f0; flex-shrink: 0;">
+                        <img src="${avatarSrc}" alt="${escapeHtml(displayName)}" style="width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 1px solid #e2e8f0; flex-shrink: 0;" onerror="this.src='https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150';">
                         <div class="review-item-body" style="flex: 1;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                                <strong style="font-size: 14px; color: #1e293b; font-weight: 600;">${escapeHtml(r.fullName)}</strong>
-                                <span style="font-size: 12px; color: #94a3b8;"><i class="far fa-clock"></i> ${escapeHtml(r.createdAt || '')}</span>
+                                <strong style="font-size: 14px; color: #1e293b; font-weight: 600;">${escapeHtml(displayName)}</strong>
+                                <span style="font-size: 12px; color: #94a3b8;"><i class="far fa-clock"></i> ${escapeHtml(r.createdAt || 'Vừa xong')}</span>
                             </div>
                             <div class="review-stars-row" style="font-size: 13px; margin-bottom: 8px;">
                                 ${starsHtml}
                                 <span style="font-size: 12px; color: #16a34a; margin-left: 8px; font-weight: 500;"><i class="fas fa-circle-check"></i> Đã mua hàng tại Bookora</span>
                             </div>
-                            <div class="review-content-text" style="font-size: 14px; color: #334155; line-height: 1.5; white-space: pre-line;">${escapeHtml(r.content)}</div>
+                            <div class="review-content-text" style="font-size: 14px; color: #334155; line-height: 1.5; white-space: pre-line;">${escapeHtml(r.content || '')}</div>
                         </div>
                     </div>`;
             });

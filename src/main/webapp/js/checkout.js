@@ -14,6 +14,7 @@ let checkoutState = {
     subtotal: 0,
     grandTotal: 0,
     cartItems: [],
+    isBuyNow: false,
     isSubmitting: false,
     onlineTimerInterval: null
 };
@@ -22,8 +23,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 1. Tải thông tin tài khoản, danh sách địa chỉ, voucher từ Backend
     await loadCheckoutInfo();
 
-    // 2. Lấy dữ liệu giỏ hàng từ LocalStorage theo user
-    loadCartForCheckout();
+    // 2. Lấy dữ liệu giỏ hàng hoặc Mua ngay
+    await loadCartForCheckout();
 
     // 3. Khởi tạo ghi chú đơn hàng từ localStorage nếu có
     const noteKey = typeof getOrderNoteStorageKey === 'function' ? getOrderNoteStorageKey() : 'bookstore_order_note';
@@ -34,9 +35,70 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 /**
- * Tải sản phẩm từ giỏ hàng để phục vụ đặt hàng
+ * Tải sản phẩm từ giỏ hàng hoặc chế độ Mua Ngay để phục vụ đặt hàng
  */
-function loadCartForCheckout() {
+async function loadCartForCheckout() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const isBuyNow = urlParams.get('buyNow') === 'true';
+    checkoutState.isBuyNow = isBuyNow;
+
+    if (isBuyNow) {
+        const bookIdParam = parseInt(urlParams.get('bookId')) || null;
+        const quantityParam = parseInt(urlParams.get('quantity')) || 1;
+
+        let buyItem = null;
+        try {
+            const raw = sessionStorage.getItem('bookstore_buy_now');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (!bookIdParam || parsed.id == bookIdParam) {
+                    buyItem = parsed;
+                }
+            }
+        } catch (e) {}
+
+        if (buyItem) {
+            buyItem.quantity = quantityParam > 0 ? quantityParam : (buyItem.quantity || 1);
+            checkoutState.cartItems = [buyItem];
+        } else if (bookIdParam) {
+            try {
+                const res = await fetch(`/api/books?id=${bookIdParam}`);
+                const books = await res.json();
+                if (Array.isArray(books) && books.length > 0) {
+                    const b = books[0];
+                    buyItem = {
+                        id: b.id,
+                        code: b.code,
+                        title: b.title,
+                        author: b.author,
+                        publisher: b.publisher,
+                        category: b.category,
+                        price: b.price,
+                        formattedPrice: b.formattedPrice,
+                        image: b.image,
+                        quantity: quantityParam
+                    };
+                    checkoutState.cartItems = [buyItem];
+                    sessionStorage.setItem('bookstore_buy_now', JSON.stringify(buyItem));
+                }
+            } catch (e) {
+                console.error('Lỗi khi tải thông tin sách mua ngay:', e);
+            }
+        }
+
+        if (!checkoutState.cartItems || checkoutState.cartItems.length === 0) {
+            renderEmptyBuyNowNotice();
+            return;
+        }
+
+        // Cập nhật giao diện chuyên biệt cho chế độ Mua Ngay
+        updateBuyNowUI(checkoutState.cartItems[0]);
+
+        renderSummaryItems();
+        calculateTotals();
+        return;
+    }
+
     try {
         const cartKey = typeof getCartStorageKey === 'function' ? getCartStorageKey() : 'bookstore_cart';
         const raw = localStorage.getItem(cartKey);
@@ -329,7 +391,12 @@ async function applyVoucherCode() {
             calculateTotals();
             showToast('Đã áp dụng mã giảm giá ' + data.code + ' thành công!');
         } else {
-            showVoucherError(data.message || 'Mã giảm giá không hợp lệ hoặc không đủ điều kiện.');
+            let errMsg = data && data.message ? data.message : 'Mã giảm giá không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra lại mã giảm giá!';
+            if (!errMsg.includes('kiểm tra lại mã giảm giá')) {
+                errMsg += ' Vui lòng kiểm tra lại mã giảm giá!';
+            }
+            showVoucherError(errMsg);
+            showToast(`⚠️ ${errMsg}`);
             checkoutState.appliedVoucher = null;
             checkoutState.discountAmount = 0;
             calculateTotals();
@@ -385,9 +452,26 @@ async function handlePlaceOrder() {
         return;
     }
 
-    // 2. Kiểm tra địa chỉ nhận hàng
+    // 2. Kiểm tra thông tin nhận hàng
     if (!checkoutState.selectedAddressId) {
-        showCheckoutAlert('Vui lòng chọn hoặc thêm địa chỉ nhận hàng!', 'warning');
+        showCheckoutAlert('Thông tin nhận hàng chưa đầy đủ. Vui lòng chọn hoặc nhập lại thông tin nhận hàng!', 'danger');
+        openAddAddressModal();
+        return;
+    }
+
+    const selectedAddr = checkoutState.addresses ? checkoutState.addresses.find(a => a.id == checkoutState.selectedAddressId) : null;
+    if (!selectedAddr) {
+        showCheckoutAlert('Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ. Vui lòng nhập lại thông tin nhận hàng!', 'danger');
+        openAddAddressModal();
+        return;
+    }
+
+    const cleanPhone = (selectedAddr.phone || '').replace(/[\s.-]/g, '');
+    if (!selectedAddr.recipientName || !selectedAddr.recipientName.trim() ||
+        !cleanPhone || !/^[0-9]{9,11}$/.test(cleanPhone) ||
+        !selectedAddr.addressDetail || !selectedAddr.addressDetail.trim() ||
+        !selectedAddr.province || !selectedAddr.province.trim()) {
+        showCheckoutAlert('Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ. Vui lòng nhập lại thông tin nhận hàng!', 'danger');
         openAddAddressModal();
         return;
     }
@@ -409,6 +493,7 @@ async function handlePlaceOrder() {
         paymentMethod: checkoutState.paymentMethod,
         voucherCode: checkoutState.appliedVoucher ? checkoutState.appliedVoucher.code : '',
         note: note,
+        isBuyNow: !!checkoutState.isBuyNow,
         items: checkoutState.cartItems.map(it => ({ bookId: it.id, quantity: it.quantity }))
     };
 
@@ -449,21 +534,26 @@ async function handlePlaceOrder() {
 
         // 4. Nếu là phương thức COD thành công
         if (data && data.success) {
-            // Xóa giỏ hàng trên trình duyệt theo tài khoản
-            const cartKey = typeof getCartStorageKey === 'function' ? getCartStorageKey() : 'bookstore_cart';
-            const noteKey = typeof getOrderNoteStorageKey === 'function' ? getOrderNoteStorageKey() : 'bookstore_order_note';
-            localStorage.setItem(cartKey, '[]');
-            localStorage.removeItem(noteKey);
-            try {
-                fetch('/api/cart', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
-                    body: JSON.stringify([])
-                }).catch(() => {});
-            } catch (e) {}
+            if (checkoutState.isBuyNow) {
+                // Đơn hàng Mua Ngay: Chỉ xóa phiên mua ngay, BẢO TOÀN toàn bộ giỏ hàng của người dùng!
+                sessionStorage.removeItem('bookstore_buy_now');
+            } else {
+                // Xóa giỏ hàng trên trình duyệt theo tài khoản
+                const cartKey = typeof getCartStorageKey === 'function' ? getCartStorageKey() : 'bookstore_cart';
+                const noteKey = typeof getOrderNoteStorageKey === 'function' ? getOrderNoteStorageKey() : 'bookstore_order_note';
+                localStorage.setItem(cartKey, '[]');
+                localStorage.removeItem(noteKey);
+                try {
+                    fetch('/api/cart', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify([])
+                    }).catch(() => {});
+                } catch (e) {}
 
-            if (typeof updateCartUI === 'function') updateCartUI();
+                if (typeof updateCartUI === 'function') updateCartUI();
+            }
 
             showToast('🎉 Đặt hàng thành công! Đang chuyển hướng...');
             setTimeout(() => {
@@ -556,6 +646,7 @@ async function simulatePaymentResult(action) {
         addressId: checkoutState.selectedAddressId,
         voucherCode: checkoutState.appliedVoucher ? checkoutState.appliedVoucher.code : '',
         note: document.getElementById('orderNoteInput') ? document.getElementById('orderNoteInput').value.trim() : '',
+        isBuyNow: !!checkoutState.isBuyNow,
         items: checkoutState.cartItems.map(it => ({ bookId: it.id, quantity: it.quantity }))
     };
 
@@ -588,20 +679,25 @@ async function simulatePaymentResult(action) {
 
         // 3. Trường hợp THANH TOÁN THÀNH CÔNG
         if (data && data.success) {
-            const cartKey = typeof getCartStorageKey === 'function' ? getCartStorageKey() : 'bookstore_cart';
-            const noteKey = typeof getOrderNoteStorageKey === 'function' ? getOrderNoteStorageKey() : 'bookstore_order_note';
-            localStorage.setItem(cartKey, '[]');
-            localStorage.removeItem(noteKey);
-            try {
-                fetch('/api/cart', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
-                    body: JSON.stringify([])
-                }).catch(() => {});
-            } catch (e) {}
+            if (checkoutState.isBuyNow) {
+                // Đơn hàng Mua Ngay: Chỉ xóa phiên mua ngay, BẢO TOÀN toàn bộ giỏ hàng của người dùng!
+                sessionStorage.removeItem('bookstore_buy_now');
+            } else {
+                const cartKey = typeof getCartStorageKey === 'function' ? getCartStorageKey() : 'bookstore_cart';
+                const noteKey = typeof getOrderNoteStorageKey === 'function' ? getOrderNoteStorageKey() : 'bookstore_order_note';
+                localStorage.setItem(cartKey, '[]');
+                localStorage.removeItem(noteKey);
+                try {
+                    fetch('/api/cart', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify([])
+                    }).catch(() => {});
+                } catch (e) {}
 
-            if (typeof updateCartUI === 'function') updateCartUI();
+                if (typeof updateCartUI === 'function') updateCartUI();
+            }
 
             showToast('🎉 Thanh toán trực tuyến thành công! Đang chuyển hướng...');
             setTimeout(() => {
@@ -671,6 +767,8 @@ function switchToCodAndOrder() {
 function openAddAddressModal() {
     const modal = document.getElementById('addAddressModal');
     const backdrop = document.getElementById('addAddressModalBackdrop');
+    if (typeof hideAddressModalAlert === 'function') hideAddressModalAlert();
+    if (typeof clearAddressInputErrors === 'function') clearAddressInputErrors();
     if (modal) {
         modal.style.display = 'block';
         initAddressDropdowns();
@@ -838,46 +936,164 @@ function onDistrictChange() {
     });
 }
 
-// Khởi tạo dropdown khi tải trang
+// Khởi tạo dropdown và listener khi tải trang
 document.addEventListener('DOMContentLoaded', () => {
     initAddressDropdowns();
+    setupAddressModalValidationListeners();
 });
 
+function showAddressModalAlert(msg) {
+    const alertBox = document.getElementById('addressModalAlert');
+    const alertText = document.getElementById('addressModalAlertText');
+    if (alertText) {
+        alertText.textContent = msg;
+    }
+    if (alertBox) {
+        alertBox.style.display = 'flex';
+        alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
+function hideAddressModalAlert() {
+    const alertBox = document.getElementById('addressModalAlert');
+    if (alertBox) {
+        alertBox.style.display = 'none';
+    }
+}
+
+function clearAddressInputErrors() {
+    ['newAddrName', 'newAddrPhone', 'newAddrProvince', 'newAddrDistrict', 'newAddrWard', 'newAddrDetail'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('input-error');
+    });
+}
+
+function setupAddressModalValidationListeners() {
+    ['newAddrName', 'newAddrPhone', 'newAddrProvince', 'newAddrDistrict', 'newAddrWard', 'newAddrDetail'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('input', () => {
+                el.classList.remove('input-error');
+            });
+            el.addEventListener('change', () => {
+                el.classList.remove('input-error');
+            });
+        }
+    });
+}
 
 function closeAddAddressModal() {
     const modal = document.getElementById('addAddressModal');
     const backdrop = document.getElementById('addAddressModalBackdrop');
     if (modal) modal.style.display = 'none';
     if (backdrop) backdrop.style.display = 'none';
+    hideAddressModalAlert();
+    clearAddressInputErrors();
 }
 
 async function handleSaveNewAddress(e) {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
+    hideAddressModalAlert();
+    clearAddressInputErrors();
+
+    const nameEl = document.getElementById('newAddrName');
+    const phoneEl = document.getElementById('newAddrPhone');
+    const provEl = document.getElementById('newAddrProvince');
+    const distEl = document.getElementById('newAddrDistrict');
+    const wardEl = document.getElementById('newAddrWard');
+    const detailEl = document.getElementById('newAddrDetail');
+    const isDefaultEl = document.getElementById('newAddrIsDefault');
+
+    const recipientName = nameEl ? nameEl.value.trim() : '';
+    const phone = phoneEl ? phoneEl.value.trim() : '';
+    const province = provEl ? provEl.value.trim() : '';
+    const district = distEl ? distEl.value.trim() : '';
+    const ward = wardEl ? wardEl.value.trim() : '';
+    const addressDetail = detailEl ? detailEl.value.trim() : '';
+    const isDefault = isDefaultEl ? isDefaultEl.checked : false;
+
+    // 1. Kiểm tra họ và tên người nhận
+    if (!recipientName) {
+        if (nameEl) {
+            nameEl.classList.add('input-error');
+            nameEl.focus();
+        }
+        showAddressModalAlert('Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ: Vui lòng nhập họ và tên người nhận!');
+        return;
+    }
+
+    // 2. Kiểm tra số điện thoại
+    if (!phone) {
+        if (phoneEl) {
+            phoneEl.classList.add('input-error');
+            phoneEl.focus();
+        }
+        showAddressModalAlert('Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ: Vui lòng nhập số điện thoại nhận hàng!');
+        return;
+    }
+
+    const cleanPhone = phone.replace(/[\s.-]/g, '');
+    if (!/^[0-9]{9,11}$/.test(cleanPhone)) {
+        if (phoneEl) {
+            phoneEl.classList.add('input-error');
+            phoneEl.focus();
+        }
+        showAddressModalAlert('Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ: Số điện thoại phải gồm 9-11 chữ số. Vui lòng kiểm tra và nhập lại số điện thoại!');
+        return;
+    }
+
+    // 3. Kiểm tra Tỉnh / Thành phố
+    if (!province) {
+        if (provEl) {
+            provEl.classList.add('input-error');
+            provEl.focus();
+        }
+        showAddressModalAlert('Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ: Vui lòng chọn Tỉnh / Thành phố nhận hàng!');
+        return;
+    }
+
+    // 4. Kiểm tra Quận / Huyện
+    if (!district) {
+        if (distEl) {
+            distEl.classList.add('input-error');
+            distEl.focus();
+        }
+        showAddressModalAlert('Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ: Vui lòng chọn Quận / Huyện nhận hàng!');
+        return;
+    }
+
+    // 5. Kiểm tra Phường / Xã
+    if (!ward) {
+        if (wardEl) {
+            wardEl.classList.add('input-error');
+            wardEl.focus();
+        }
+        showAddressModalAlert('Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ: Vui lòng chọn Phường / Xã nhận hàng!');
+        return;
+    }
+
+    // 6. Kiểm tra Địa chỉ chi tiết
+    if (!addressDetail) {
+        if (detailEl) {
+            detailEl.classList.add('input-error');
+            detailEl.focus();
+        }
+        showAddressModalAlert('Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ: Vui lòng nhập lại địa chỉ chi tiết (số nhà, tên đường...)!');
+        return;
+    }
+
     const btn = document.getElementById('btnSaveAddress');
     if (btn) btn.disabled = true;
 
     const payload = {
-        recipientName: document.getElementById('newAddrName').value.trim(),
-        phone: document.getElementById('newAddrPhone').value.trim(),
-        province: document.getElementById('newAddrProvince').value.trim(),
-        district: document.getElementById('newAddrDistrict').value.trim(),
-        ward: document.getElementById('newAddrWard').value.trim(),
-        addressDetail: document.getElementById('newAddrDetail').value.trim(),
-        isDefault: document.getElementById('newAddrIsDefault').checked
+        recipientName,
+        phone: cleanPhone,
+        province,
+        district,
+        ward,
+        addressDetail,
+        isDefault
     };
-
-    if (!payload.recipientName || !payload.phone || !payload.province || !payload.addressDetail) {
-        alert('Vui lòng điền đầy đủ họ tên, số điện thoại, tỉnh thành và địa chỉ chi tiết!');
-        if (btn) btn.disabled = false;
-        return;
-    }
-
-    const cleanPhone = payload.phone.replace(/[\s.-]/g, '');
-    if (!/^[0-9]{9,11}$/.test(cleanPhone)) {
-        alert('Số điện thoại không hợp lệ! Vui lòng nhập từ 9 đến 11 chữ số.');
-        if (btn) btn.disabled = false;
-        return;
-    }
 
     try {
         const res = await fetch('/api/checkout/address', {
@@ -894,11 +1110,11 @@ async function handleSaveNewAddress(e) {
             await loadCheckoutInfo();
             selectAddress(data.address.id);
         } else {
-            alert(data.message || 'Không thể lưu địa chỉ.');
+            showAddressModalAlert(data.message || 'Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ. Vui lòng kiểm tra và nhập lại!');
         }
     } catch (err) {
         console.error('Lỗi lưu địa chỉ:', err);
-        alert('Lỗi kết nối khi lưu địa chỉ nhận hàng!');
+        showAddressModalAlert('Lỗi kết nối khi lưu địa chỉ nhận hàng. Vui lòng thử lại!');
     } finally {
         if (btn) btn.disabled = false;
     }
@@ -913,6 +1129,78 @@ function showStockWarningModal(message) {
         return;
     }
     alert(`⚠️ THÔNG BÁO TỒN KHO:\n${message}\n\nVui lòng vào lại giỏ hàng để điều chỉnh số lượng!`);
+}
+
+/**
+ * Cập nhật giao diện khi đang ở chế độ MUA NGAY (1 sản phẩm duy nhất)
+ */
+function updateBuyNowUI(item) {
+    if (!item) return;
+
+    // 1. Cập nhật breadcrumb
+    const breadcrumbCurrent = document.querySelector('.breadcrumb-current');
+    if (breadcrumbCurrent) {
+        breadcrumbCurrent.textContent = 'MUA NGAY';
+    }
+    const breadcrumbLinks = document.querySelectorAll('.breadcrumb-link');
+    if (breadcrumbLinks.length >= 2) {
+        breadcrumbLinks[1].href = `/book?id=${item.id}`;
+        breadcrumbLinks[1].innerHTML = `<i class="fas fa-book-open"></i> SÁCH: ${escapeHtml(item.title.length > 25 ? item.title.substring(0, 25) + '...' : item.title)}`;
+    }
+
+    // 2. Cập nhật tiêu đề tóm tắt đơn hàng & badge số lượng
+    const titleEl = document.getElementById('summaryTitleText');
+    const titleIcon = document.querySelector('#summaryCardTitle i');
+    if (titleEl) {
+        titleEl.textContent = 'Sản Phẩm Mua Ngay';
+    }
+    if (titleIcon) {
+        titleIcon.className = 'fas fa-bolt';
+        titleIcon.style.color = '#f59e0b';
+    }
+    const countBadge = document.getElementById('summaryCountBadge');
+    if (countBadge) {
+        countBadge.classList.add('is-buynow');
+    }
+    const countEl = document.getElementById('summaryItemCount');
+    if (countEl) {
+        countEl.textContent = item.quantity || 1;
+    }
+
+    // Fallback nếu HTML cũ
+    const summaryCardHeader = document.querySelector('.summary-card-header h3');
+    if (summaryCardHeader && !titleEl) {
+        summaryCardHeader.innerHTML = `<i class="fas fa-bolt" style="color: #f59e0b;"></i> Sản Phẩm Mua Ngay <span class="summary-count-badge is-buynow"><span id="summaryItemCount">${item.quantity || 1}</span> cuốn</span>`;
+    }
+
+    // 3. Đổi nút "Sửa giỏ" thành "Đổi sách khác"
+    const linkEditCart = document.getElementById('linkEditCart') || document.querySelector('.link-edit-cart');
+    if (linkEditCart) {
+        linkEditCart.href = `/book?id=${item.id}`;
+        linkEditCart.innerHTML = `<i class="fas fa-arrow-left"></i> Đổi sách khác`;
+        linkEditCart.title = 'Quay lại chi tiết sách để chọn lại';
+    }
+}
+
+/**
+ * Hiển thị thông báo khi phiên Mua Ngay không hợp lệ hoặc đã kết thúc
+ */
+function renderEmptyBuyNowNotice() {
+    const container = document.querySelector('.checkout-container');
+    if (container) {
+        container.innerHTML = `
+            <div class="checkout-empty-cart-card">
+                <div class="empty-icon"><i class="fas fa-circle-exclamation" style="color: #f59e0b;"></i></div>
+                <h3>Không tìm thấy thông tin sản phẩm mua ngay!</h3>
+                <p>Phiên mua ngay có thể đã hết hạn hoặc bạn vừa hoàn tất đặt hàng. Vui lòng chọn lại cuốn sách bạn muốn mua nhé.</p>
+                <div style="margin-top: 20px;">
+                    <a href="home" class="btn-cart-page-checkout" style="display: inline-block; width: auto; padding: 12px 30px; text-decoration: none;">
+                        <i class="fas fa-reply"></i> Khám phá sách ngay
+                    </a>
+                </div>
+            </div>
+        `;
+    }
 }
 
 /**

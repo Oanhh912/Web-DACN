@@ -30,6 +30,7 @@ public class Book implements Serializable {
     private int weight;
     private String dimensions;
     private String coverFormat;
+    private String status = "DANG_KINH_DOAN"; // "DANG_KINH_DOAN" hoặc "NGUNG_KINH_DOAN"
 
     public Book() {
         this.publisher = "NXB Trẻ";
@@ -64,6 +65,13 @@ public class Book implements Serializable {
                 String category, int stock, double rating, int reviewCount, String image, 
                 String description, String promotion, boolean isBestSeller,
                 int publishYear, int pageCount, int weight, String dimensions, String coverFormat) {
+        this(id, code, title, author, publisher, price, originalPrice, category, stock, rating, reviewCount, image, description, promotion, isBestSeller, publishYear, pageCount, weight, dimensions, coverFormat, "DANG_KINH_DOAN");
+    }
+
+    public Book(int id, String code, String title, String author, String publisher, double price, double originalPrice, 
+                String category, int stock, double rating, int reviewCount, String image, 
+                String description, String promotion, boolean isBestSeller,
+                int publishYear, int pageCount, int weight, String dimensions, String coverFormat, String status) {
         this.id = id;
         this.code = (code != null && !code.trim().isEmpty()) ? code.trim() : String.format("MS%03d", id);
         this.title = title;
@@ -84,6 +92,7 @@ public class Book implements Serializable {
         this.weight = weight > 0 ? weight : 350;
         this.dimensions = (dimensions != null && !dimensions.trim().isEmpty()) ? dimensions.trim() : "21 x 13.5 x 1.2 cm";
         this.coverFormat = (coverFormat != null && !coverFormat.trim().isEmpty()) ? coverFormat.trim() : "Bìa Mềm";
+        this.status = (status != null && !status.trim().isEmpty()) ? status.trim() : "DANG_KINH_DOAN";
     }
 
     public int getId() {
@@ -276,5 +285,17 @@ public class Book implements Serializable {
 
     public void setCoverFormat(String coverFormat) {
         this.coverFormat = coverFormat;
+    }
+
+    public String getStatus() {
+        return (status != null && !status.trim().isEmpty()) ? status : "DANG_KINH_DOAN";
+    }
+
+    public void setStatus(String status) {
+        this.status = (status != null && !status.trim().isEmpty()) ? status.trim() : "DANG_KINH_DOAN";
+    }
+
+    public boolean isDiscontinued() {
+        return "NGUNG_KINH_DOAN".equalsIgnoreCase(status);
     }
 }

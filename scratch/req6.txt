@@ -1,0 +1,348 @@
+﻿<USER_REQUEST>
+# YÊU CẦU KIỂM TRA VÀ HOÀN THIỆN CHỨC NĂNG CHATBOT AI TRÊN WEBSITE BOOKORA
+
+Tôi muốn bạn kiểm tra và chỉnh sửa toàn bộ chức năng **Chatbot AI** trên website Bookora theo đúng mô tả nghiệp vụ dưới đây.
+
+Đây là chức năng cho phép cả khách vãng lai và khách hàng đã đăng nhập tương tác với Chatbot AI để tìm kiếm thông tin sách, nhận tư vấn lựa chọn sách phù hợp và tra cứu các thông tin liên quan đến sản phẩm trên website.
+
+**Yêu cầu quan trọng:** Hãy triển khai đúng luồng nghiệp vụ, điều kiện xử lý và nội dung thông báo được mô tả. Không tự ý bỏ qua bước xử lý, không chỉ thiết kế giao diện giả lập và không sử dụng câu trả lời hardcode thay cho AI thực tế.
+
+## I. GIAO DIỆN CHATBOT AI
+
+### 1. Biểu tượng Chatbot
+
+- Giữ biểu tượng Chatbot AI trên giao diện website Bookora.
+- Biểu tượng phải hiển thị trên các trang dành cho khách hàng.
+- Khi người dùng nhấn vào biểu tượng, mở cửa sổ trò chuyện Chatbot AI.
+- Cửa sổ trò chuyện có giao diện hiện đại, thân thiện, đồng bộ với thiết kế Bookora.
+- Có khu vực hiển thị tin nhắn của người dùng và tin nhắn phản hồi từ Chatbot.
+- Có ô nhập nội dung câu hỏi và nút Gửi.
+- Hỗ trợ nhấn Enter để gửi tin nhắn.
+- Có trạng thái đang xử lý khi người dùng gửi câu hỏi và chờ AI phản hồi.
+- Có khả năng đóng và mở lại cửa sổ trò chuyện mà không làm mất phiên hội thoại hiện tại.
+
+### 2. Đối tượng sử dụng
+
+Chatbot AI phải hỗ trợ hai đối tượng:
+
+- **Khách vãng lai:** Có thể mở Chatbot, gửi câu hỏi, tìm kiếm sách và nhận tư vấn mà không cần đăng nhập.
+- **Khách hàng đã đăng nhập:** Có thể sử dụng đầy đủ chức năng Chatbot và lưu lịch sử hội thoại gắn với tài khoản tương ứng.
+
+Không được bắt buộc người dùng đăng nhập mới được sử dụng Chatbot.
+
+## II. LUỒNG KHỞI TẠO VÀ QUẢN LÝ PHIÊN HỘI THOẠI
+
+Khi người dùng nhấn vào biểu tượng Chatbot AI:
+
+1. Hệ thống kiểm tra phiên hội thoại hiện tại.
+2. Nếu người dùng đã có phiên trò chuyện, hệ thống sử dụng lại phiên hiện tại và tải lịch sử tin nhắn tương ứng.
+3. Nếu chưa có phiên trò chuyện, hệ thống tạo phiên mới và lưu thông tin vào bảng `CHATBOT_HOI_THOAI`.
+4. Mỗi phiên hội thoại phải có mã định danh riêng.
+5. Các tin nhắn gửi đi và phản hồi đều phải liên kết với đúng mã phiên hội thoại.
+
+Đối với khách vãng lai:
+- Phải có cơ chế nhận diện phiên sử dụng Chatbot để duy trì hội thoại khi người dùng chưa đăng nhập.
+- Không được yêu cầu tài khoản khách hàng mới tạo được phiên trò chuyện.
+- Không để hội thoại của khách vãng lai bị trộn lẫn với hội thoại của người dùng khác.
+
+Đối với khách hàng đã đăng nhập:
+- Phiên hội thoại phải được liên kết chính xác với tài khoản đang đăng nhập.
+- Không được lấy nhầm lịch sử hội thoại của tài khoản khác.
+- Khi mở lại Chatbot, hệ thống phải tải đúng lịch sử hội thoại theo phiên tương ứng.
+
+## III. LUỒNG GỬI VÀ XỬ LÝ CÂU HỎI
+
+### 1. Tiếp nhận câu hỏi
+
+Khi người dùng nhập nội dung và nhấn nút Gửi:
+
+- Frontend tiếp nhận nội dung câu hỏi.
+- Kiểm tra nội dung có bị trống hay không.
+- Kiểm tra nội dung có hợp lệ hay không.
+- Nếu hợp lệ, gửi câu hỏi đến Backend để xử lý.
+- Backend xác định phiên hội thoại hiện tại.
+- Lưu câu hỏi của người dùng vào bảng `CHATBOT_TIN_NHAN`.
+- Tin nhắn phải được liên kết với đúng phiên hội thoại trong bảng `CHATBOT_HOI_THOAI`.
+
+Không được chỉ hiển thị câu hỏi trên giao diện mà không lưu vào database.
+
+### 2. Phân tích nội dung câu hỏi
+
+Hệ thống cần phân tích nội dung người dùng để xác định nhu cầu hỗ trợ, ví dụ:
+
+- Tìm kiếm sách theo tên.
+- Tìm sách theo tác giả.
+- Tìm sách theo nhà xuất bản.
+- Tìm sách theo danh mục.
+- Tìm sách theo mức giá.
+- Kiểm tra giá bán của sách.
+- Kiểm tra tình trạng còn hàng hoặc hết hàng.
+- Tư vấn lựa chọn sách phù hợp với nhu cầu.
+- Tra cứu thông tin liên quan đến sản phẩm trên website.
+
+Chatbot cần hiểu câu hỏi theo ngữ cảnh hội thoại, không chỉ xử lý từng tin nhắn riêng biệt.
+
+Ví dụ:
+- Người dùng: "Tôi muốn tìm sách của Nguyễn Nhật Ánh."
+- Chatbot: Trả về những cuốn sách phù hợp.
+- Người dùng: "Có cuốn nào dưới 100 nghìn không?"
+- Chatbot: Hiểu rằng người dùng vẫn đang tìm sách của Nguyễn Nhật Ánh và tiếp tục lọc theo mức giá.
+
+## IV. TRUY VẤN DỮ LIỆU SÁCH TỪ DATABASE
+
+Đây là phần quan trọng nhất của chức năng Chatbot.
+
+Khi người dùng đặt câu hỏi liên quan đến sách, hệ thống phải truy vấn dữ liệu thực tế từ database hiện tại.
+
+Các bảng cần sử dụng:
+
+- `SACH`: Thông tin sách, tên sách, giá bán, mô tả, hình ảnh và các thông tin sản phẩm khác.
+- `TAC_GIA`: Thông tin tác giả.
+- `NHA_XUAT_BAN`: Thông tin nhà xuất bản.
+- `DANH_MUC`: Thông tin danh mục sách.
+- `KHO`: Thông tin tồn kho và tình trạng sách.
+
+Yêu cầu xử lý:
+
+1. Phân tích câu hỏi để xác định các thông tin cần tìm kiếm.
+2. Truy vấn database dựa trên các điều kiện phù hợp.
+3. Lấy thông tin sách chính xác từ các bảng liên quan.
+4. Nếu cần kiểm tra tình trạng hàng, truy vấn thêm dữ liệu từ bảng `KHO`.
+5. Tổng hợp dữ liệu tìm được và gửi cùng nội dung câu hỏi đến dịch vụ AI bên ngoài.
+6. AI sử dụng dữ liệu thực tế này để tạo câu trả lời phù hợp.
+
+Các nguyên tắc bắt buộc:
+
+- Không tự bịa tên sách, tác giả hoặc nhà xuất bản.
+- Không tự tạo giá bán hoặc số lượng tồn kho.
+- Không sử dụng dữ liệu sản phẩm hardcode.
+- Không để AI tự suy đoán tình trạng còn hàng.
+- Chỉ tư vấn những sản phẩm có dữ liệu phù hợp trong database.
+- Giá bán và tồn kho phải nhất quán với dữ liệu hệ thống.
+
+Nếu Chatbot đề xuất sách, cần hiển thị được thông tin cơ bản:
+- Ảnh bìa sách.
+- Tên sách.
+- Tác giả.
+- Giá bán.
+- Tình trạng tồn kho.
+- Liên kết xem chi tiết sách.
+
+Nếu không có thông tin nào trong database phù hợp với câu hỏi, phải xử lý theo luồng ngoại lệ được mô tả bên dưới.
+
+## V. KẾT NỐI VÀ XỬ LÝ PHẢN HỒI TỪ DỊCH VỤ AI
+
+Sau khi truy vấn được dữ liệu cần thiết:
+
+1. Backend tổng hợp câu hỏi của người dùng và dữ liệu sách liên quan.
+2. Gửi nội dung đến dịch vụ AI bên ngoài thông qua API đã cấu hình.
+3. AI phân tích nội dung và tạo câu trả lời.
+4. Backend tiếp nhận phản hồi từ AI.
+5. Kiểm tra nội dung phản hồi.
+6. Lưu câu trả lời của Chatbot vào bảng `CHATBOT_TIN_NHAN`.
+7. Liên kết câu trả lời với đúng phiên hội thoại.
+8. Trả kết quả về Frontend để hiển thị trên cửa sổ Chatbot.
+
+Chatbot cần phản hồi:
+- Đúng trọng tâm câu hỏi.
+- Ngôn ngữ tiếng Việt tự nhiên.
+- Dễ hiểu, ngắn gọn nhưng đầy đủ thông tin.
+- Có khả năng tư vấn sách dựa trên nhu cầu người dùng.
+- Không đưa ra thông tin không có trong dữ liệu hệ thống.
+
+## VI. CÁC LUỒNG NGOẠI LỆ VÀ THÔNG BÁO BẮT BUỘC
+
+Đây là phần đặc biệt quan trọng. Hãy triển khai chính xác từng trường hợp và đúng nội dung thông báo sau.
+
+### Trường hợp 1: Người dùng gửi câu hỏi trống hoặc không hợp lệ
+
+Điều kiện:
+- Người dùng nhấn Gửi khi chưa nhập nội dung.
+- Nội dung câu hỏi không hợp lệ.
+
+Thông báo bắt buộc:
+
+<badge color="warning">Thông báo</badge>
+<box border radius="md" padding={3}>
+  Vui lòng nhập câu hỏi hợp lệ
+</box>
+
+Cách xử lý:
+- Không gửi yêu cầu đến dịch vụ AI.
+- Không tạo tin nhắn câu hỏi rỗng trong database.
+- Không làm mất nội dung hội thoại trước đó.
+- Yêu cầu người dùng nhập lại câu hỏi.
+
+### Trường hợp 2: Không tìm thấy sách phù hợp
+
+Điều kiện:
+- Hệ thống đã truy vấn database nhưng không tìm thấy sách phù hợp với yêu cầu.
+
+Thông báo cần hiển thị:
+
+<box border radius="md" padding={3}>
+  Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!
+</box>
+
+Cách xử lý:
+- Không tự tạo sách giả để trả kết quả.
+- Đề nghị người dùng thay đổi yêu cầu tìm kiếm.
+- Cho phép người dùng tiếp tục trò chuyện trong phiên hiện tại.
+
+### Trường hợp 3: Dịch vụ AI gặp lỗi hoặc quá thời gian chờ
+
+Điều kiện:
+- API dịch vụ AI không phản hồi.
+- Dịch vụ AI trả về lỗi.
+- Yêu cầu vượt quá thời gian chờ.
+- Không thể kết nối đến dịch vụ AI bên ngoài.
+
+Thông báo bắt buộc:
+
+<box border radius="md" padding={3}>
+  Trợ lý AI đang bận, vui lòng thử lại sau
+</box>
+
+Cách xử lý:
+- Tin nhắn câu hỏi của người dùng vẫn phải được lưu vào bảng `CHATBOT_TIN_NHAN`.
+- Không ghi nhận một câu trả lời AI giả khi dịch vụ AI chưa trả về kết quả.
+- Hiển thị thông báo lỗi trên giao diện.
+- Không làm mất phiên hội thoại.
+- Cho phép người dùng gửi lại câu hỏi.
+- Ghi nhận lỗi kỹ thuật ở Backend để phục vụ kiểm tra, nhưng không hiển thị thông tin lỗi nội bộ cho người dùng.
+
+### Trường hợp 4: AI không trả về câu trả lời phù hợp hoặc không đủ dữ liệu
+
+Điều kiện:
+- Dịch vụ AI có phản hồi nhưng nội dung không giải đáp được câu hỏi.
+- AI không có đủ dữ liệu để đưa ra câu trả lời đáng tin cậy.
+- Phản hồi không liên quan đến nội dung người dùng hỏi.
+
+Thông báo cần hiển thị:
+
+<box border radius="md" padding={3}>
+  Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!
+</box>
+
+Cách xử lý:
+- Không hiển thị câu trả lời không liên quan hoặc thông tin chưa được xác minh.
+- Không tự suy đoán thông tin sách.
+- Cho phép người dùng nhập lại câu hỏi.
+- Tiếp tục sử dụng phiên hội thoại hiện tại.
+
+Lưu ý: Phải phân biệt rõ trường hợp dịch vụ AI bị lỗi với trường hợp AI phản hồi thành công nhưng không đủ dữ liệu. Hai trường hợp phải có thông báo khác nhau.
+
+## VII. LƯU TRỮ LỊCH SỬ HỘI THOẠI
+
+Sử dụng hai bảng dữ liệu chính:
+
+**1. Bảng `CHATBOT_HOI_THOAI`**
+
+Lưu thông tin phiên trò chuyện:
+- Mã phiên hội thoại.
+- Mã khách hàng nếu người dùng đã đăng nhập.
+- Thông tin định danh phiên khách vãng lai nếu có.
+- Thời gian tạo phiên.
+- Thời gian cập nhật cuối cùng.
+- Trạng thái phiên nếu database hiện tại có hỗ trợ.
+
+**2. Bảng `CHATBOT_TIN_NHAN`**
+
+Lưu từng tin nhắn:
+- Mã tin nhắn.
+- Mã phiên hội thoại.
+- Vai trò người gửi (User/Assistant).
+- Nội dung tin nhắn.
+- Thời gian gửi.
+- Các thông tin bổ sung nếu cấu trúc hiện tại hỗ trợ.
+
+Yêu cầu:
+- Mỗi tin nhắn phải thuộc đúng một phiên hội thoại.
+- Lưu cả câu hỏi người dùng và câu trả lời AI.
+- Không để tin nhắn của các phiên khác nhau bị trộn lẫn.
+- Không để khách hàng này xem được lịch sử của khách hàng khác.
+- Đảm bảo dữ liệu được lưu đúng thứ tự thời gian.
+- Khi tải lại trang, lịch sử hội thoại phải được khôi phục chính xác.
+
+Đối với trường hợp dịch vụ AI gặp lỗi, vẫn phải lưu câu hỏi của người dùng theo đúng mô tả nghiệp vụ. Không tạo câu trả lời AI giả.
+
+## VIII. YÊU CẦU VỀ TRẢI NGHIỆM NGƯỜI DÙNG
+
+- Khi gửi câu hỏi, hiển thị trạng thái đang xử lý.
+- Trong thời gian AI xử lý, tránh để người dùng gửi liên tục cùng một câu hỏi ngoài ý muốn.
+- Khi nhận được phản hồi, tự động hiển thị tin nhắn mới nhất.
+- Cuộn đến tin nhắn mới nhất khi cần thiết.
+- Không làm mất nội dung nhập chưa gửi khi xảy ra lỗi.
+- Cho phép người dùng tiếp tục hỏi nhiều câu trong cùng một phiên.
+- Đảm bảo giao diện Chatbot hoạt động trên cả máy tính và điện thoại.
+- Giữ nguyên phong cách thiết kế Chatbot hiện tại nếu không có yêu cầu thay đổi giao diện.
+
+## IX. KIỂM TRA VÀ BẢO ĐẢM TÍNH CHÍNH XÁC
+
+Sau khi chỉnh sửa, hãy kiểm thử toàn bộ các tình huống sau:
+
+1. Khách vãng lai mở Chatbot và gửi câu hỏi thành công.
+2. Khách hàng đã đăng nhập mở Chatbot và gửi câu hỏi thành công.
+3. Người dùng gửi câu hỏi trống.
+4. Người dùng tìm kiếm sách theo tên.
+5. Người dùng tìm sách theo tác giả.
+6. Người dùng tìm sách theo danh mục.
+7. Người dùng hỏi về giá bán và tồn kho.
+8. Người dùng yêu cầu tư vấn sách phù hợp.
+9. Database không tìm thấy sách phù hợp.
+10. Dịch vụ AI không kết nối được.
+11. Dịch vụ AI phản hồi quá thời gian chờ.
+12. AI phản hồi nhưng không đủ dữ liệu để giải đáp.
+13. Người dùng gửi nhiều câu hỏi liên tiếp trong cùng phiên.
+14. Người dùng tải lại trang và kiểm tra lịch sử hội thoại.
+15. Hai tài khoản khác nhau sử dụng Chatbot và kiểm tra dữ liệu hội thoại có bị trộn lẫn hay không.
+16. Khách vãng lai đóng rồi mở lại Chatbot và kiểm tra khả năng tiếp tục phiên trò chuyện.
+
+## X. YÊU CẦU THỰC HIỆN TRÊN SOURCE CODE HIỆN TẠI
+
+Trước khi chỉnh sửa, hãy kiểm tra:
+- Cấu trúc Frontend và Backend.
+- Component giao diện Chatbot.
+- API gửi và nhận tin nhắn.
+- Cấu hình kết nối dịch vụ AI bên ngoài.
+- Cấu trúc bảng `CHATBOT_HOI_THOAI`.
+- Cấu trúc bảng `CHATBOT_TIN_NHAN`.
+- Quan hệ giữa các bảng Chatbot và dữ liệu sách.
+- Các API truy vấn sách, tác giả, nhà xuất bản, danh mục và tồn kho.
+
+Sau đó thực hiện:
+
+1. Xác định các chức năng đã hoạt động và các chức năng đang thiếu hoặc sai nghiệp vụ.
+2. Sửa trực tiếp trên source code hiện tại.
+3. Tận dụng API, service, model và database hiện có.
+4. Chỉ bổ sung cấu trúc dữ liệu khi thực sự cần thiết.
+5. Không tạo dữ liệu sách mẫu hoặc câu trả lời AI hardcode.
+6. Không thay đổi những chức năng khác không liên quan đến Chatbot.
+7. Không làm ảnh hưởng đến các trang khách hàng và trang Admin.
+8. Không chỉ chỉnh sửa giao diện mà phải đảm bảo Backend xử lý nghiệp vụ thực tế.
+
+Sau khi hoàn thành, báo cáo:
+- Nguyên nhân của những lỗi hiện tại.
+- Các chức năng đã hoàn thiện.
+- Các API đã chỉnh sửa hoặc bổ sung.
+- Các bảng database có thay đổi.
+- Kết quả kiểm thử từng luồng cơ bản và luồng ngoại lệ.
+- Những phần còn thiếu cấu hình hoặc chưa thể kiểm thử.
+
+**MỤC TIÊU CUỐI CÙNG:**
+
+Hoàn thiện Chatbot AI Bookora hoạt động đúng toàn bộ nghiệp vụ đã mô tả: người dùng gửi câu hỏi → hệ thống quản lý phiên hội thoại → lưu câu hỏi → truy vấn dữ liệu sách thực tế → gửi yêu cầu đến dịch vụ AI → nhận phản hồi → lưu câu trả lời → hiển thị cho người dùng.
+
+Tất cả các luồng thông báo, xử lý lỗi và lưu trữ lịch sử hội thoại phải chính xác theo yêu cầu. Không được bỏ qua bất kỳ luồng ngoại lệ nào.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-22T10:18:40+07:00.
+
+The user's current state is as follows:
+Other open documents:
+- e:\Web DACN\frontend\public\bestseller.html (LANGUAGE_UNSPECIFIED)
+- e:\Web DACN\README.md (LANGUAGE_UNSPECIFIED)
+- e:\Web DACN\src\main\java\com\bookstore\data\DataStore.java (LANGUAGE_UNSPECIFIED)
+- e:\Web DACN\frontend\public\admin\books.html (LANGUAGE_UNSPECIFIED)
+- e:\Web DACN\backend\src\main\java\com\bookstore\model\Voucher.java (LANGUAGE_UNSPECIFIED)
+</ADDITIONAL_METADATA>

@@ -123,7 +123,7 @@ public class Voucher {
      */
     public String validate(double subtotal) {
         if (!isActive) {
-            return "Mã giảm giá hiện đang bị tắt.";
+            return "Mã giảm giá không hợp lệ hoặc đã ngưng áp dụng. Vui lòng kiểm tra lại mã giảm giá!";
         }
 
         LocalDate today = LocalDate.now();
@@ -131,7 +131,7 @@ public class Voucher {
             try {
                 LocalDate start = LocalDate.parse(startDate.trim());
                 if (today.isBefore(start)) {
-                    return "Mã giảm giá chưa đến thời gian sử dụng.";
+                    return "Mã giảm giá chưa đến thời gian sử dụng. Vui lòng kiểm tra lại mã giảm giá!";
                 }
             } catch (Exception ignored) {}
         }
@@ -140,17 +140,17 @@ public class Voucher {
             try {
                 LocalDate end = LocalDate.parse(endDate.trim());
                 if (today.isAfter(end)) {
-                    return "Mã giảm giá đã hết hạn sử dụng.";
+                    return "Mã giảm giá đã hết hạn sử dụng. Vui lòng kiểm tra lại mã giảm giá!";
                 }
             } catch (Exception ignored) {}
         }
 
         if (usageLimit > 0 && usedCount >= usageLimit) {
-            return "Mã giảm giá đã hết số lượt sử dụng.";
+            return "Mã giảm giá đã hết số lượt sử dụng. Vui lòng kiểm tra lại mã giảm giá!";
         }
 
         if (subtotal < minOrderAmount) {
-            return "Đơn hàng chưa đạt giá trị tối thiểu để sử dụng mã.";
+            return "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã. Vui lòng kiểm tra lại mã giảm giá!";
         }
 
         return null; // Hợp lệ

@@ -538,7 +538,7 @@
             <button type="button" class="btn-close-drawer" onclick="toggleCartDrawer()">&times;</button>
         </div>
         <div class="cart-drawer-body" id="cartDrawerBody">
-            <!-- Render danh sách qua app.js?v=20261119_keyboard_qty -->
+            <!-- Render danh sách qua app.js?v=20261121_msg -->
         </div>
         <div class="cart-drawer-footer">
             <div class="cart-drawer-total">
@@ -777,7 +777,7 @@
     </div>
 
     <!-- SCRIPTS -->
-    <script src="/js/app.js?v=20261119_keyboard_qty"></script>
+    <script src="/js/app.js?v=20261123_buynow"></script>
     <script>
         // Điều chỉnh số lượng sách trên trang chi tiết
         function adjustDetailQty(delta) {
@@ -796,7 +796,7 @@
                 if (typeof showStockLimitPopup === 'function') {
                     showStockLimitPopup(title, max);
                 } else {
-                    alert('Số lượng sản phẩm trong kho không đủ!');
+                    alert('Số lượng sách không đủ!');
                 }
                 input.value = max;
                 return;
@@ -815,16 +815,64 @@
             }
         }
 
-        // Mua ngay từ trang chi tiết
+        // Mua ngay từ trang chi tiết (Không gộp giỏ hàng, chỉ mua duy nhất sách được chọn)
         function onDetailBuyNow() {
+            if (typeof isUserLoggedIn === 'function' && !isUserLoggedIn()) {
+                if (typeof promptLoginRequired === 'function') {
+                    promptLoginRequired('mua sách ngay');
+                } else {
+                    window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search) + '&require_login=true';
+                }
+                return;
+            }
             const infoCol = document.querySelector('.detail-info-column');
             if (!infoCol) return;
             const bookId = parseInt(infoCol.getAttribute('data-id'));
-            const qty = parseInt(document.getElementById('detailQuantityInput').value) || 1;
-            if (bookId) {
-                addToCart(bookId, qty);
-                window.location.href = 'checkout';
+            const qty = parseInt(document.getElementById('detailQuantityInput') ? document.getElementById('detailQuantityInput').value : 1) || 1;
+            if (!bookId) return;
+
+            const title = infoCol.getAttribute('data-title') || (document.querySelector('.product-detail-title') ? document.querySelector('.product-detail-title').textContent.trim() : 'Sách');
+            const price = parseFloat(infoCol.getAttribute('data-price')) || 0;
+            const formattedPrice = typeof formatVNCurrency === 'function' ? formatVNCurrency(price) : (new Intl.NumberFormat('vi-VN').format(price) + ' đ');
+            const image = infoCol.getAttribute('data-image') || (document.getElementById('detailBookImage') ? document.getElementById('detailBookImage').src : '');
+            const author = infoCol.getAttribute('data-author') || 'Nhiều tác giả';
+            const publisher = infoCol.getAttribute('data-publisher') || 'NXB Tri Thức';
+            const category = infoCol.getAttribute('data-category') || 'Tổng hợp';
+            const isbnEl = document.querySelector('.product-isbn');
+            const code = isbnEl ? isbnEl.textContent.replace('ISBN:', '').trim() : ('MS' + String(bookId).padStart(3, '0'));
+
+            const stockVal = parseInt(infoCol.getAttribute('data-stock'));
+            if (!isNaN(stockVal) && stockVal <= 0) {
+                if (typeof notifyOutOfStock === 'function') {
+                    notifyOutOfStock(title);
+                } else {
+                    showToast(`Sách "${title}" hiện tại đã hết hàng!`);
+                }
+                return;
             }
+            if (!isNaN(stockVal) && qty > stockVal) {
+                if (typeof showStockLimitPopup === 'function') {
+                    showStockLimitPopup(title, stockVal);
+                } else {
+                    showToast(`Số lượng tồn kho chỉ còn ${stockVal} cuốn!`);
+                }
+                return;
+            }
+
+            const buyNowItem = {
+                id: bookId,
+                code: code,
+                title: title,
+                author: author,
+                publisher: publisher,
+                category: category,
+                price: price,
+                formattedPrice: formattedPrice,
+                image: image,
+                quantity: qty
+            };
+            sessionStorage.setItem('bookstore_buy_now', JSON.stringify(buyNowItem));
+            window.location.href = `/checkout?buyNow=true&bookId=${bookId}&quantity=${qty}`;
         }
     </script>
 </body>

@@ -20,6 +20,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -1189,7 +1190,7 @@ public class DataStore {
      */
     public static List<Book> getAllBooks() {
         List<Book> list = new ArrayList<>();
-        String sql = "SELECT id, code, title, author, publisher, price, original_price, category, stock, rating, review_count, image, description, promotion, is_bestseller, publish_year, page_count, weight, dimensions, cover_format FROM books ORDER BY id ASC";
+        String sql = "SELECT id, code, title, author, publisher, price, original_price, category, stock, rating, review_count, image, description, promotion, is_bestseller, publish_year, page_count, weight, dimensions, cover_format, status FROM books ORDER BY id ASC";
 
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -1211,7 +1212,7 @@ public class DataStore {
      * Tìm sách theo ID từ MySQL
      */
     public static Book getBookById(int id) {
-        String sql = "SELECT id, code, title, author, publisher, price, original_price, category, stock, rating, review_count, image, description, promotion, is_bestseller, publish_year, page_count, weight, dimensions, cover_format FROM books WHERE id = ?";
+        String sql = "SELECT id, code, title, author, publisher, price, original_price, category, stock, rating, review_count, image, description, promotion, is_bestseller, publish_year, page_count, weight, dimensions, cover_format, status FROM books WHERE id = ?";
 
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -1323,7 +1324,7 @@ public class DataStore {
         String pub = publisher == null ? "" : publisher.trim();
         String stock = stockStatus == null ? "" : stockStatus.trim();
 
-        StringBuilder sql = new StringBuilder("SELECT id, code, title, author, publisher, price, original_price, category, stock, rating, review_count, image, description, promotion, is_bestseller, publish_year, page_count, weight, dimensions, cover_format FROM books WHERE 1=1 ");
+        StringBuilder sql = new StringBuilder("SELECT id, code, title, author, publisher, price, original_price, category, stock, rating, review_count, image, description, promotion, is_bestseller, publish_year, page_count, weight, dimensions, cover_format, status FROM books WHERE 1=1 ");
         List<Object> params = new ArrayList<>();
 
         if (!kw.isEmpty()) {
@@ -1367,9 +1368,15 @@ public class DataStore {
         }
 
         if ("in_stock".equalsIgnoreCase(stock)) {
-            sql.append("AND stock > 0 ");
+            sql.append("AND stock > 5 AND (status IS NULL OR status = 'DANG_KINH_DOAN') ");
+        } else if ("low_stock".equalsIgnoreCase(stock)) {
+            sql.append("AND stock > 0 AND stock <= 5 AND (status IS NULL OR status = 'DANG_KINH_DOAN') ");
         } else if ("out_of_stock".equalsIgnoreCase(stock)) {
-            sql.append("AND stock <= 0 ");
+            sql.append("AND stock <= 0 AND (status IS NULL OR status = 'DANG_KINH_DOAN') ");
+        } else if ("active".equalsIgnoreCase(stock) || "dang_kinh_doan".equalsIgnoreCase(stock)) {
+            sql.append("AND (status IS NULL OR status = 'DANG_KINH_DOAN') ");
+        } else if ("discontinued".equalsIgnoreCase(stock) || "ngung_kinh_doan".equalsIgnoreCase(stock)) {
+            sql.append("AND status = 'NGUNG_KINH_DOAN' ");
         }
 
         sql.append("ORDER BY id ASC");
@@ -1457,7 +1464,7 @@ public class DataStore {
             }
         }
 
-        StringBuilder sql = new StringBuilder("SELECT id, code, title, author, publisher, price, original_price, category, stock, rating, review_count, image, description, promotion, is_bestseller, publish_year, page_count, weight, dimensions, cover_format FROM books WHERE 1=1 ");
+        StringBuilder sql = new StringBuilder("SELECT id, code, title, author, publisher, price, original_price, category, stock, rating, review_count, image, description, promotion, is_bestseller, publish_year, page_count, weight, dimensions, cover_format, status FROM books WHERE 1=1 ");
         List<Object> params = new ArrayList<>();
 
         if (!kw.isEmpty()) {
@@ -1516,9 +1523,15 @@ public class DataStore {
         }
 
         if ("in_stock".equalsIgnoreCase(stock)) {
-            sql.append("AND stock > 0 ");
+            sql.append("AND stock > 5 AND (status IS NULL OR status = 'DANG_KINH_DOAN') ");
+        } else if ("low_stock".equalsIgnoreCase(stock)) {
+            sql.append("AND stock > 0 AND stock <= 5 AND (status IS NULL OR status = 'DANG_KINH_DOAN') ");
         } else if ("out_of_stock".equalsIgnoreCase(stock)) {
-            sql.append("AND stock <= 0 ");
+            sql.append("AND stock <= 0 AND (status IS NULL OR status = 'DANG_KINH_DOAN') ");
+        } else if ("active".equalsIgnoreCase(stock) || "dang_kinh_doan".equalsIgnoreCase(stock)) {
+            sql.append("AND (status IS NULL OR status = 'DANG_KINH_DOAN') ");
+        } else if ("discontinued".equalsIgnoreCase(stock) || "ngung_kinh_doan".equalsIgnoreCase(stock)) {
+            sql.append("AND status = 'NGUNG_KINH_DOAN' ");
         }
 
         sql.append("ORDER BY id ASC");
@@ -1902,20 +1915,23 @@ public class DataStore {
         List<BestSellerBook> result = new ArrayList<>();
 
         // ── DB path ──────────────────────────────────────────────────────────
+        // Chỉ lấy những sản phẩm THẬT SỰ bán chạy (có lượt bán thực tế > 0 từ đơn hoàn tất)
         String sql =
             "SELECT b.id, b.code, b.title, b.author, b.publisher, b.price, b.original_price, " +
             "b.category, b.stock, b.rating, b.review_count, b.image, b.description, " +
             "b.promotion, b.is_bestseller, b.publish_year, b.page_count, b.weight, " +
             "b.dimensions, b.cover_format, " +
-            "COALESCE(sales.sold_qty, 0) AS total_sold " +
+            "sales.sold_qty AS total_sold " +
             "FROM books b " +
-            "LEFT JOIN (" +
+            "JOIN (" +
             "    SELECT ct.book_id, SUM(ct.quantity) AS sold_qty, SUM(ct.subtotal) AS total_revenue " +
             "    FROM ct_don_hang ct " +
             "    JOIN don_hang dh ON dh.id = ct.order_id " +
-            "    WHERE UPPER(dh.order_status) IN ('HOAN_THANH', 'DA_GIAO') " +
+            "    WHERE UPPER(dh.order_status) IN ('HOAN_THANH', 'DA_GIAO', 'DANG_GIAO') " +
             "    GROUP BY ct.book_id " +
+            "    HAVING sold_qty > 0 " +
             ") sales ON sales.book_id = b.id " +
+            "WHERE (b.status IS NULL OR b.status = 'DANG_KINH_DOAN') " +
             "ORDER BY total_sold DESC, sales.total_revenue DESC, b.id ASC";
 
         try (Connection conn = DBContext.getConnection();
@@ -1939,7 +1955,7 @@ public class DataStore {
         synchronized (memoryOrders) {
             for (Order o : memoryOrders) {
                 String st = o.getOrderStatus() != null ? o.getOrderStatus().toUpperCase() : "";
-                if (("HOAN_THANH".equals(st) || "DA_GIAO".equals(st)) && o.getItems() != null) {
+                if (("HOAN_THANH".equals(st) || "DA_GIAO".equals(st) || "DANG_GIAO".equals(st)) && o.getItems() != null) {
                     for (OrderItem item : o.getItems()) {
                         soldMap.merge(item.getBookId(), item.getQuantity(), Integer::sum);
                         revMap.merge(item.getBookId(), item.getSubtotal(), Double::sum);
@@ -1951,7 +1967,9 @@ public class DataStore {
         List<Book> allBooks = getAllBooks();
         for (Book b : allBooks) {
             int sold = soldMap.getOrDefault(b.getId(), 0);
-            result.add(new BestSellerBook(b, sold));
+            if (sold > 0) {
+                result.add(new BestSellerBook(b, sold));
+            }
         }
         result.sort((a, x) -> {
             int cmp = Integer.compare(x.soldCount, a.soldCount);
@@ -1966,11 +1984,57 @@ public class DataStore {
     }
 
     /**
+     * Kiểm tra mã sách (code / ISBN) đã tồn tại trong hệ thống hay chưa
+     * @param code Mã sách cần kiểm tra
+     * @param excludeId ID sách cần loại trừ (dùng khi cập nhật sách hiện tại, nếu thêm mới truyền <= 0)
+     * @return true nếu mã sách đã tồn tại, false nếu chưa
+     */
+    public static boolean isBookCodeExists(String code, int excludeId) {
+        if (code == null || code.trim().isEmpty()) {
+            return false;
+        }
+        String cleanCode = code.trim();
+        String sql = "SELECT id FROM books WHERE LOWER(TRIM(code)) = LOWER(TRIM(?))" + (excludeId > 0 ? " AND id != ?" : "") + " LIMIT 1";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, cleanCode);
+            if (excludeId > 0) {
+                ps.setInt(2, excludeId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return true;
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("⚠️ MySQL isBookCodeExists lỗi: " + e.getMessage());
+        }
+
+        // Kiểm tra trong memoryBooks
+        for (Book b : memoryBooks) {
+            if (b.getCode() != null && b.getCode().trim().equalsIgnoreCase(cleanCode)) {
+                if (excludeId <= 0 || b.getId() != excludeId) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Thêm sách mới vào MySQL và bộ nhớ dự phòng
      */
     public static boolean addBook(Book book) {
         if (book == null || book.getTitle() == null || book.getTitle().trim().isEmpty()) {
             return false;
+        }
+
+        // Chặn thêm nếu mã sách đã tồn tại trên hệ thống
+        if (book.getCode() != null && !book.getCode().trim().isEmpty()) {
+            if (isBookCodeExists(book.getCode(), 0)) {
+                System.err.println("⚠️ Thêm sách thất bại: Mã sách '" + book.getCode() + "' đã tồn tại trên hệ thống!");
+                return false;
+            }
         }
 
         String sql = "INSERT INTO books (code, title, author, publisher, price, original_price, category, stock, rating, review_count, image, description, promotion, is_bestseller, publish_year, page_count, weight, dimensions, cover_format) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -2007,7 +2071,11 @@ public class DataStore {
             memoryBooks.add(book);
             return true;
         } catch (SQLException e) {
-            System.err.println("⚠️ MySQL addBook error: " + e.getMessage() + ". Saving to memory.");
+            System.err.println("⚠️ MySQL addBook error: " + e.getMessage());
+            // Nếu trùng mã sách (khóa duy nhất), tuyệt đối không lưu
+            if (e.getErrorCode() == 1062 || (e.getMessage() != null && e.getMessage().toLowerCase().contains("duplicate"))) {
+                return false;
+            }
             if (book.getId() <= 0) {
                 int maxId = memoryBooks.stream().mapToInt(Book::getId).max().orElse(33);
                 book.setId(maxId + 1);
@@ -2023,6 +2091,14 @@ public class DataStore {
     public static boolean updateBook(Book book) {
         if (book == null || book.getId() <= 0 || book.getTitle() == null || book.getTitle().trim().isEmpty()) {
             return false;
+        }
+
+        // Chặn sửa mã sách nếu mã mới trùng với sách khác
+        if (book.getCode() != null && !book.getCode().trim().isEmpty()) {
+            if (isBookCodeExists(book.getCode(), book.getId())) {
+                System.err.println("⚠️ Cập nhật sách thất bại: Mã sách '" + book.getCode() + "' đã được sử dụng bởi sách khác!");
+                return false;
+            }
         }
 
         String sql = "UPDATE books SET code = ?, title = ?, author = ?, publisher = ?, price = ?, original_price = ?, category = ?, stock = ?, image = ?, description = ?, promotion = ?, is_bestseller = ?, publish_year = ?, page_count = ?, weight = ?, dimensions = ?, cover_format = ? WHERE id = ?";
@@ -2057,7 +2133,10 @@ public class DataStore {
             }
             return true;
         } catch (SQLException e) {
-            System.err.println("⚠️ MySQL updateBook error: " + e.getMessage() + ". Updating memory.");
+            System.err.println("⚠️ MySQL updateBook error: " + e.getMessage());
+            if (e.getErrorCode() == 1062 || (e.getMessage() != null && e.getMessage().toLowerCase().contains("duplicate"))) {
+                return false;
+            }
             for (int i = 0; i < memoryBooks.size(); i++) {
                 if (memoryBooks.get(i).getId() == book.getId()) {
                     memoryBooks.set(i, book);
@@ -2106,42 +2185,239 @@ public class DataStore {
     }
 
     /**
-     * Xóa sách khỏi MySQL và bộ nhớ dự phòng.
-     * Trả về NULL nếu thành công, hoặc thông báo lỗi nếu sách đang ở trong đơn hàng chưa hoàn tất.
+     * DTO kết quả kiểm tra điều kiện xóa sách trước khi hiển thị modal xác nhận
      */
-    public static String deleteBook(int bookId) {
-        Book book = getBookById(bookId);
-        if (book == null) {
-            return "Sách không tồn tại trong hệ thống!";
+    public static class BookDeleteCheck {
+        private boolean exists;
+        private int bookId;
+        private String bookTitle;
+        private String bookCode;
+        private String currentStatus;
+        private boolean hasOrders;
+        private int orderCount;
+        private String action; // "DISCONTINUE" hoặc "PERMANENT_DELETE"
+        private String message;
+
+        public BookDeleteCheck(boolean exists, int bookId, String bookTitle, String bookCode, 
+                               String currentStatus, boolean hasOrders, int orderCount, 
+                               String action, String message) {
+            this.exists = exists;
+            this.bookId = bookId;
+            this.bookTitle = bookTitle;
+            this.bookCode = bookCode;
+            this.currentStatus = currentStatus;
+            this.hasOrders = hasOrders;
+            this.orderCount = orderCount;
+            this.action = action;
+            this.message = message;
         }
 
-        // 1. Kiểm tra nếu sách đang nằm trong đơn hàng chưa hoàn tất
-        String checkSql = "SELECT COUNT(*) FROM ct_don_hang ct JOIN don_hang dh ON ct.order_id = dh.id WHERE ct.book_id = ? AND UPPER(dh.order_status) NOT IN ('HOAN_THANH', 'DA_HUY')";
+        public boolean isExists() { return exists; }
+        public int getBookId() { return bookId; }
+        public String getBookTitle() { return bookTitle; }
+        public String getBookCode() { return bookCode; }
+        public String getCurrentStatus() { return currentStatus; }
+        public boolean isHasOrders() { return hasOrders; }
+        public int getOrderCount() { return orderCount; }
+        public String getAction() { return action; }
+        public String getMessage() { return message; }
+    }
+
+    /**
+     * DTO kết quả thực hiện xóa hoặc ngừng kinh doanh sách
+     */
+    public static class DeleteBookResult {
+        private boolean success;
+        private String action; // "DISCONTINUED", "DELETED", "ERROR"
+        private String message;
+        private int orderCount;
+
+        public DeleteBookResult(boolean success, String action, String message, int orderCount) {
+            this.success = success;
+            this.action = action;
+            this.message = message;
+            this.orderCount = orderCount;
+        }
+
+        public boolean isSuccess() { return success; }
+        public String getAction() { return action; }
+        public String getMessage() { return message; }
+        public int getOrderCount() { return orderCount; }
+    }
+
+    /**
+     * Kiểm tra dữ liệu liên quan trong bảng CT_DON_HANG trước khi thực hiện thao tác xóa
+     */
+    public static BookDeleteCheck checkBookDeleteConditions(int bookId) {
+        Book book = getBookById(bookId);
+        if (book == null) {
+            return new BookDeleteCheck(false, bookId, "", "", "UNKNOWN", false, 0, "ERROR", "Sách không tồn tại trong hệ thống!");
+        }
+
+        int orderCount = 0;
+        String sql = "SELECT COUNT(*) FROM ct_don_hang WHERE book_id = ?";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    orderCount = rs.getInt(1);
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("⚠️ MySQL checkBookDeleteConditions error: " + e.getMessage());
+        }
+
+        if (orderCount > 0) {
+            return new BookDeleteCheck(
+                    true,
+                    book.getId(),
+                    book.getTitle(),
+                    book.getCode(),
+                    book.getStatus(),
+                    true,
+                    orderCount,
+                    "DISCONTINUE",
+                    "Sách đã phát sinh " + orderCount + " đơn hàng trong bảng CT_DON_HANG (dữ liệu cần bảo toàn). Hệ thống sẽ chuyển trạng thái sách sang 'Ngừng kinh doanh' thay vì xóa trực tiếp để bảo toàn lịch sử giao dịch."
+            );
+        } else {
+            return new BookDeleteCheck(
+                    true,
+                    book.getId(),
+                    book.getTitle(),
+                    book.getCode(),
+                    book.getStatus(),
+                    false,
+                    0,
+                    "PERMANENT_DELETE",
+                    "Sách chưa phát sinh bất kỳ đơn hàng nào trong bảng CT_DON_HANG và đủ điều kiện xóa. Bản ghi tương ứng trong bảng SACH sẽ được xóa vĩnh viễn theo đúng các ràng buộc dữ liệu."
+            );
+        }
+    }
+
+    /**
+     * Xóa sách hoặc chuyển sang "Ngừng kinh doanh" theo đúng quy tắc nghiệp vụ:
+     * - Nếu sách đã phát sinh đơn hàng trong CT_DON_HANG: chuyển trạng thái sách sang "NGUNG_KINH_DOAN".
+     * - Nếu sách chưa phát sinh đơn hàng: xóa bản ghi trong bảng SACH (books).
+     */
+    public static DeleteBookResult deleteOrDiscontinueBook(int bookId) {
+        Book book = getBookById(bookId);
+        if (book == null) {
+            return new DeleteBookResult(false, "ERROR", "Sách không tồn tại trong hệ thống!", 0);
+        }
+
+        // 1. Kiểm tra dữ liệu liên quan trong bảng CT_DON_HANG
+        int orderCount = 0;
+        String checkSql = "SELECT COUNT(*) FROM ct_don_hang WHERE book_id = ?";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(checkSql)) {
             ps.setInt(1, bookId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next() && rs.getInt(1) > 0) {
-                    return "Không thể xóa sách vì sách đang được sử dụng trong đơn hàng chưa hoàn tất.";
+                if (rs.next()) {
+                    orderCount = rs.getInt(1);
                 }
             }
         } catch (SQLException e) {
-            System.err.println("⚠️ MySQL deleteBook check order error: " + e.getMessage());
+            System.err.println("⚠️ MySQL deleteOrDiscontinueBook check ct_don_hang error: " + e.getMessage());
         }
 
-        // 2. Xóa sách khỏi database
-        String deleteSql = "DELETE FROM books WHERE id = ?";
+        // 2a. Nếu sách đã phát sinh đơn hàng -> Chuyển trạng thái sang "Ngừng kinh doanh" để bảo toàn dữ liệu
+        if (orderCount > 0) {
+            try (Connection conn = DBContext.getConnection()) {
+                // Cập nhật trạng thái sách trong bảng books
+                try (PreparedStatement ps = conn.prepareStatement("UPDATE books SET status = 'NGUNG_KINH_DOAN' WHERE id = ?")) {
+                    ps.setInt(1, bookId);
+                    ps.executeUpdate();
+                }
+                // Đồng bộ cập nhật bảng kho nếu có
+                try (PreparedStatement ps = conn.prepareStatement("UPDATE kho SET status = 'NGUNG_KINH_DOAN' WHERE book_id = ?")) {
+                    ps.setInt(1, bookId);
+                    ps.executeUpdate();
+                } catch (Exception ignored) {}
+                // Xóa sách khỏi các giỏ hàng đang chờ để khách hàng không thể đặt hàng sách đã ngừng kinh doanh
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM ct_gio_hang WHERE book_id = ?")) {
+                    ps.setInt(1, bookId);
+                    ps.executeUpdate();
+                } catch (Exception ignored) {}
+            } catch (SQLException e) {
+                System.err.println("⚠️ MySQL update book status to NGUNG_KINH_DOAN error: " + e.getMessage());
+                return new DeleteBookResult(false, "ERROR", "Lỗi cơ sở dữ liệu khi cập nhật trạng thái sách: " + e.getMessage(), orderCount);
+            }
+
+            book.setStatus("NGUNG_KINH_DOAN");
+            return new DeleteBookResult(
+                    true,
+                    "DISCONTINUED",
+                    "Sách đã phát sinh " + orderCount + " đơn hàng trong bảng CT_DON_HANG (dữ liệu cần bảo toàn). Hệ thống đã chuyển trạng thái sách sang 'Ngừng kinh doanh' thành công để bảo toàn dữ liệu!",
+                    orderCount
+            );
+        }
+
+        // 2b. Nếu sách chưa phát sinh dữ liệu liên quan và đủ điều kiện xóa -> Xóa bản ghi trong bảng SACH
+        try (Connection conn = DBContext.getConnection()) {
+            // Xóa dữ liệu phụ thuộc không ràng buộc lịch sử đơn hàng
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM ct_gio_hang WHERE book_id = ?")) {
+                ps.setInt(1, bookId); ps.executeUpdate();
+            } catch (Exception ignored) {}
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM yeu_thich WHERE book_id = ?")) {
+                ps.setInt(1, bookId); ps.executeUpdate();
+            } catch (Exception ignored) {}
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM danh_gia WHERE book_id = ?")) {
+                ps.setInt(1, bookId); ps.executeUpdate();
+            } catch (Exception ignored) {}
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM kho WHERE book_id = ?")) {
+                ps.setInt(1, bookId); ps.executeUpdate();
+            } catch (Exception ignored) {}
+
+            // Xóa chính thức khỏi bảng books
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM books WHERE id = ?")) {
+                ps.setInt(1, bookId);
+                ps.executeUpdate();
+            }
+        } catch (SQLException e) {
+            System.err.println("⚠️ MySQL deleteBook from books error: " + e.getMessage());
+            return new DeleteBookResult(false, "ERROR", "Lỗi cơ sở dữ liệu khi xóa sách: " + e.getMessage(), 0);
+        }
+
+        memoryBooks.removeIf(b -> b.getId() == bookId);
+        return new DeleteBookResult(
+                true,
+                "DELETED",
+                "Sách chưa phát sinh dữ liệu liên quan. Đã xóa sách thành công khỏi cơ sở dữ liệu hệ thống.",
+                0
+        );
+    }
+
+    /**
+     * Mở lại trạng thái kinh doanh cho sách (DANG_KINH_DOAN)
+     */
+    public static boolean reactivateBook(int bookId) {
+        Book book = getBookById(bookId);
+        if (book == null) return false;
+
         try (Connection conn = DBContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(deleteSql)) {
+             PreparedStatement ps = conn.prepareStatement("UPDATE books SET status = 'DANG_KINH_DOAN' WHERE id = ?")) {
             ps.setInt(1, bookId);
             ps.executeUpdate();
-            memoryBooks.removeIf(b -> b.getId() == bookId);
-            return null; // Thành công
+            try (PreparedStatement psKho = conn.prepareStatement("UPDATE kho SET status = 'CON_HANG' WHERE book_id = ?")) {
+                psKho.setInt(1, bookId);
+                psKho.executeUpdate();
+            } catch (Exception ignored) {}
+            book.setStatus("DANG_KINH_DOAN");
+            return true;
         } catch (SQLException e) {
-            System.err.println("⚠️ MySQL deleteBook error: " + e.getMessage() + ". Xóa khỏi bộ nhớ.");
-            memoryBooks.removeIf(b -> b.getId() == bookId);
-            return null;
+            System.err.println("⚠️ MySQL reactivateBook error: " + e.getMessage());
+            book.setStatus("DANG_KINH_DOAN");
+            return true;
         }
+    }
+
+    /**
+     * Xóa sách (hỗ trợ tương thích ngược)
+     */
+    public static String deleteBook(int bookId) {
+        DeleteBookResult res = deleteOrDiscontinueBook(bookId);
+        return res.isSuccess() ? null : res.getMessage();
     }
 
     /**
@@ -2248,6 +2524,12 @@ public class DataStore {
             if (cf != null && !cf.trim().isEmpty()) coverFormat = cf;
         } catch (SQLException ignored) {}
 
+        String status = "DANG_KINH_DOAN";
+        try {
+            String st = rs.getString("status");
+            if (st != null && !st.trim().isEmpty()) status = st.trim();
+        } catch (SQLException ignored) {}
+
         return new Book(
                 rs.getInt("id"),
                 code,
@@ -2268,7 +2550,8 @@ public class DataStore {
                 pageCount,
                 weight,
                 dimensions,
-                coverFormat
+                coverFormat,
+                status
         );
     }
 
@@ -2941,6 +3224,14 @@ public class DataStore {
         }
 
         for (OrderItem item : items) {
+            Book book = getBookById(item.getBookId());
+            if (book != null && book.isDiscontinued()) {
+                if (outErrorMsg != null) {
+                    outErrorMsg.append("Sản phẩm '").append(item.getBookTitle())
+                            .append("' đã ngừng kinh doanh. Vui lòng bỏ sản phẩm này khỏi giỏ hàng để tiếp tục.");
+                }
+                return false;
+            }
             int currentStock = getBookStock(item.getBookId());
             if (currentStock < item.getQuantity()) {
                 if (outErrorMsg != null) {
@@ -4833,12 +5124,92 @@ public class DataStore {
         return null;
     }
 
+    // =========================================================================
+    // HỆ THỐNG CHATBOT AI VÀ PHIÊN HỘI THOẠI (CHATBOT_HOI_THOAI & CHATBOT_TIN_NHAN)
+    // =========================================================================
+
+    public static class ChatbotSessionDTO {
+        private int id;
+        private Integer customerId;
+        private String sessionCode;
+        private String guestId;
+        private String startTime;
+        private String status;
+        private String updatedAt;
+        private List<ChatbotMessageDTO> messages = new ArrayList<>();
+
+        public ChatbotSessionDTO() {}
+
+        public ChatbotSessionDTO(int id, Integer customerId, String sessionCode, String guestId, String startTime, String status, String updatedAt) {
+            this.id = id;
+            this.customerId = customerId;
+            this.sessionCode = sessionCode;
+            this.guestId = guestId;
+            this.startTime = startTime;
+            this.status = status;
+            this.updatedAt = updatedAt;
+        }
+
+        public int getId() { return id; }
+        public void setId(int id) { this.id = id; }
+        public Integer getCustomerId() { return customerId; }
+        public void setCustomerId(Integer customerId) { this.customerId = customerId; }
+        public String getSessionCode() { return sessionCode; }
+        public void setSessionCode(String sessionCode) { this.sessionCode = sessionCode; }
+        public String getGuestId() { return guestId; }
+        public void setGuestId(String guestId) { this.guestId = guestId; }
+        public String getStartTime() { return startTime; }
+        public void setStartTime(String startTime) { this.startTime = startTime; }
+        public String getStatus() { return status; }
+        public void setStatus(String status) { this.status = status; }
+        public String getUpdatedAt() { return updatedAt; }
+        public void setUpdatedAt(String updatedAt) { this.updatedAt = updatedAt; }
+        public List<ChatbotMessageDTO> getMessages() { return messages; }
+        public void setMessages(List<ChatbotMessageDTO> messages) { this.messages = messages; }
+    }
+
+    public static class ChatbotMessageDTO {
+        private int id;
+        private int conversationId;
+        private Integer customerId;
+        private String sender; // 'KHACH_HANG' hoặc 'CHATBOT'
+        private String content;
+        private String time;
+
+        public ChatbotMessageDTO() {}
+
+        public ChatbotMessageDTO(int id, int conversationId, Integer customerId, String sender, String content, String time) {
+            this.id = id;
+            this.conversationId = conversationId;
+            this.customerId = customerId;
+            this.sender = sender;
+            this.content = content;
+            this.time = time;
+        }
+
+        public int getId() { return id; }
+        public void setId(int id) { this.id = id; }
+        public int getConversationId() { return conversationId; }
+        public void setConversationId(int conversationId) { this.conversationId = conversationId; }
+        public Integer getCustomerId() { return customerId; }
+        public void setCustomerId(Integer customerId) { this.customerId = customerId; }
+        public String getSender() { return sender; }
+        public void setSender(String sender) { this.sender = sender; }
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+        public String getTime() { return time; }
+        public void setTime(String time) { this.time = time; }
+    }
+
     public static void ensureChatbotConversationTables() {
         String sqlHoiThoai = "CREATE TABLE IF NOT EXISTS chatbot_hoi_thoai ("
                 + "HoiThoaiID INT AUTO_INCREMENT PRIMARY KEY, "
-                + "KhachHangID INT NOT NULL, "
+                + "KhachHangID INT NULL, "
+                + "session_code VARCHAR(100) NULL, "
+                + "guest_id VARCHAR(100) NULL, "
                 + "ThoiGianBatDau DATETIME DEFAULT CURRENT_TIMESTAMP, "
                 + "TrangThai VARCHAR(20) DEFAULT 'DANG_HOAT_DONG', "
+                + "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, "
                 + "FOREIGN KEY (KhachHangID) REFERENCES users(id) ON DELETE CASCADE"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
 
@@ -4848,7 +5219,7 @@ public class DataStore {
                 + "NguoiGui VARCHAR(20) NOT NULL, "
                 + "ThoiGian DATETIME DEFAULT CURRENT_TIMESTAMP, "
                 + "HoiThoaiID INT NOT NULL, "
-                + "KhachHangID INT NOT NULL, "
+                + "KhachHangID INT NULL, "
                 + "FOREIGN KEY (HoiThoaiID) REFERENCES chatbot_hoi_thoai(HoiThoaiID) ON DELETE CASCADE, "
                 + "FOREIGN KEY (KhachHangID) REFERENCES users(id) ON DELETE CASCADE"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
@@ -4860,49 +5231,178 @@ public class DataStore {
         } catch (SQLException ignored) {}
     }
 
-    public static int getOrCreateChatbotConversation(int userId) {
-        String selectSql = "SELECT HoiThoaiID FROM chatbot_hoi_thoai WHERE KhachHangID = ? AND TrangThai = 'DANG_HOAT_DONG' ORDER BY HoiThoaiID DESC LIMIT 1";
-        try (Connection conn = DBContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(selectSql)) {
-            ps.setInt(1, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt("HoiThoaiID");
-                }
-            }
-        } catch (SQLException ignored) {}
+    public static ChatbotSessionDTO getOrCreateChatbotSession(Integer userId, String sessionCode, String guestId) {
+        ensureChatbotConversationTables();
 
-        String insertSql = "INSERT INTO chatbot_hoi_thoai (KhachHangID, ThoiGianBatDau, TrangThai) VALUES (?, NOW(), 'DANG_HOAT_DONG')";
+        // 1. Khách hàng đã đăng nhập
+        if (userId != null && userId > 0) {
+            String sqlUser = "SELECT HoiThoaiID, KhachHangID, session_code, guest_id, "
+                    + "DATE_FORMAT(ThoiGianBatDau, '%H:%i %d/%m/%Y') AS fmt_start, TrangThai, "
+                    + "DATE_FORMAT(updated_at, '%H:%i %d/%m/%Y') AS fmt_upd "
+                    + "FROM chatbot_hoi_thoai WHERE KhachHangID = ? AND TrangThai = 'DANG_HOAT_DONG' ORDER BY HoiThoaiID DESC LIMIT 1";
+            try (Connection conn = DBContext.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sqlUser)) {
+                ps.setInt(1, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        int hId = rs.getInt("HoiThoaiID");
+                        String sc = rs.getString("session_code");
+                        String gid = rs.getString("guest_id");
+                        String st = rs.getString("fmt_start");
+                        String sta = rs.getString("TrangThai");
+                        String ut = rs.getString("fmt_upd");
+                        if (sc == null || sc.trim().isEmpty()) {
+                            sc = "SES_USR_" + userId + "_" + hId;
+                            try (Statement s2 = conn.createStatement()) {
+                                s2.executeUpdate("UPDATE chatbot_hoi_thoai SET session_code = '" + sc + "' WHERE HoiThoaiID = " + hId);
+                            } catch (Exception ignored) {}
+                        }
+                        ChatbotSessionDTO session = new ChatbotSessionDTO(hId, userId, sc, gid, st, sta, ut);
+                        session.setMessages(getChatbotMessages(hId));
+                        return session;
+                    }
+                }
+            } catch (SQLException e) {
+                System.err.println("⚠️ Lỗi truy vấn session khách hàng đã đăng nhập: " + e.getMessage());
+            }
+
+            // Tạo phiên mới cho user
+            String newCode = "SES_USR_" + userId + "_" + System.currentTimeMillis();
+            String insertUser = "INSERT INTO chatbot_hoi_thoai (KhachHangID, session_code, guest_id, ThoiGianBatDau, TrangThai) VALUES (?, ?, NULL, NOW(), 'DANG_HOAT_DONG')";
+            try (Connection conn = DBContext.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(insertUser, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setInt(1, userId);
+                ps.setString(2, newCode);
+                ps.executeUpdate();
+                try (ResultSet rs = ps.getGeneratedKeys()) {
+                    if (rs.next()) {
+                        int id = rs.getInt(1);
+                        return new ChatbotSessionDTO(id, userId, newCode, null, "Vừa xong", "DANG_HOAT_DONG", "Vừa xong");
+                    }
+                }
+            } catch (SQLException e) {
+                System.err.println("⚠️ Lỗi tạo mới session cho user: " + e.getMessage());
+            }
+        }
+
+        // 2. Khách vãng lai (Guest)
+        String cleanGuestId = (guestId != null && !guestId.trim().isEmpty()) ? guestId.trim() : null;
+        String cleanSessionCode = (sessionCode != null && !sessionCode.trim().isEmpty()) ? sessionCode.trim() : null;
+
+        if (cleanSessionCode != null || cleanGuestId != null) {
+            StringBuilder sqlGuest = new StringBuilder("SELECT HoiThoaiID, KhachHangID, session_code, guest_id, ")
+                    .append("DATE_FORMAT(ThoiGianBatDau, '%H:%i %d/%m/%Y') AS fmt_start, TrangThai, ")
+                    .append("DATE_FORMAT(updated_at, '%H:%i %d/%m/%Y') AS fmt_upd ")
+                    .append("FROM chatbot_hoi_thoai WHERE KhachHangID IS NULL AND TrangThai = 'DANG_HOAT_DONG' AND (");
+
+            List<String> conditions = new ArrayList<>();
+            if (cleanSessionCode != null) conditions.add("session_code = ?");
+            if (cleanGuestId != null) conditions.add("guest_id = ?");
+            sqlGuest.append(String.join(" OR ", conditions)).append(") ORDER BY HoiThoaiID DESC LIMIT 1");
+
+            try (Connection conn = DBContext.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sqlGuest.toString())) {
+                int paramIdx = 1;
+                if (cleanSessionCode != null) ps.setString(paramIdx++, cleanSessionCode);
+                if (cleanGuestId != null) ps.setString(paramIdx++, cleanGuestId);
+
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        int hId = rs.getInt("HoiThoaiID");
+                        String sc = rs.getString("session_code");
+                        String gid = rs.getString("guest_id");
+                        String st = rs.getString("fmt_start");
+                        String sta = rs.getString("TrangThai");
+                        String ut = rs.getString("fmt_upd");
+                        ChatbotSessionDTO session = new ChatbotSessionDTO(hId, null, sc, gid, st, sta, ut);
+                        session.setMessages(getChatbotMessages(hId));
+                        return session;
+                    }
+                }
+            } catch (SQLException e) {
+                System.err.println("⚠️ Lỗi truy vấn session khách vãng lai: " + e.getMessage());
+            }
+        }
+
+        // Tạo phiên mới cho khách vãng lai
+        String finalGuestId = cleanGuestId != null ? cleanGuestId : "gst_" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().substring(0, 8);
+        String finalSessionCode = "SES_GST_" + UUID.randomUUID().toString().substring(0, 8) + "_" + System.currentTimeMillis();
+
+        String insertGuest = "INSERT INTO chatbot_hoi_thoai (KhachHangID, session_code, guest_id, ThoiGianBatDau, TrangThai) VALUES (NULL, ?, ?, NOW(), 'DANG_HOAT_DONG')";
         try (Connection conn = DBContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setInt(1, userId);
+             PreparedStatement ps = conn.prepareStatement(insertGuest, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, finalSessionCode);
+            ps.setString(2, finalGuestId);
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 if (rs.next()) {
-                    return rs.getInt(1);
+                    int id = rs.getInt(1);
+                    return new ChatbotSessionDTO(id, null, finalSessionCode, finalGuestId, "Vừa xong", "DANG_HOAT_DONG", "Vừa xong");
                 }
             }
-        } catch (SQLException ignored) {}
-        return 1;
+        } catch (SQLException e) {
+            System.err.println("⚠️ Lỗi tạo mới session cho guest: " + e.getMessage());
+        }
+
+        return new ChatbotSessionDTO(1, null, finalSessionCode, finalGuestId, "Vừa xong", "DANG_HOAT_DONG", "Vừa xong");
     }
 
-    public static void saveChatbotMessage(int conversationId, int userId, String sender, String content) {
-        if (content == null || content.trim().isEmpty()) return;
+    public static List<ChatbotMessageDTO> getChatbotMessages(int conversationId) {
+        List<ChatbotMessageDTO> list = new ArrayList<>();
+        String sql = "SELECT TinNhanID, HoiThoaiID, KhachHangID, NguoiGui, NoiDung, DATE_FORMAT(ThoiGian, '%H:%i %d/%m/%Y') AS fmt_time "
+                + "FROM chatbot_tin_nhan WHERE HoiThoaiID = ? ORDER BY TinNhanID ASC";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, conversationId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int id = rs.getInt("TinNhanID");
+                    int convId = rs.getInt("HoiThoaiID");
+                    int custId = rs.getInt("KhachHangID");
+                    Integer customerId = rs.wasNull() ? null : custId;
+                    String sender = rs.getString("NguoiGui");
+                    String content = rs.getString("NoiDung");
+                    String time = rs.getString("fmt_time");
+                    list.add(new ChatbotMessageDTO(id, convId, customerId, sender, content, time));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("⚠️ Lỗi lấy chatbot_tin_nhan: " + e.getMessage());
+        }
+        return list;
+    }
+
+    public static int saveChatbotMessage(int conversationId, Integer userId, String sender, String content) {
+        if (content == null || content.trim().isEmpty()) return -1;
         String insertSql = "INSERT INTO chatbot_tin_nhan (NoiDung, NguoiGui, ThoiGian, HoiThoaiID, KhachHangID) VALUES (?, ?, NOW(), ?, ?)";
         try (Connection conn = DBContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(insertSql)) {
+             PreparedStatement ps = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, content.trim());
-            ps.setString(2, sender);
+            ps.setString(2, sender != null ? sender.trim().toUpperCase() : "KHACH_HANG");
             ps.setInt(3, conversationId);
-            ps.setInt(4, userId);
+            if (userId != null && userId > 0) {
+                ps.setInt(4, userId);
+            } else {
+                ps.setNull(4, Types.INTEGER);
+            }
             ps.executeUpdate();
+
+            // Cập nhật updated_at cho phiên hội thoại
+            try (Statement st = conn.createStatement()) {
+                st.executeUpdate("UPDATE chatbot_hoi_thoai SET updated_at = NOW() WHERE HoiThoaiID = " + conversationId);
+            } catch (SQLException ignored) {}
+
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) return rs.getInt(1);
+            }
         } catch (SQLException e) {
             System.err.println("⚠️ Lỗi lưu chatbot_tin_nhan vào DB: " + e.getMessage());
         }
+        return -1;
     }
 
-    public static int getUserIdByUsername(String username) {
-        if (username == null || username.trim().isEmpty()) return 2; // Mặc định oanh (ID=2)
+    public static Integer findUserIdByUsername(String username) {
+        if (username == null || username.trim().isEmpty()) return null;
         String sql = "SELECT id FROM users WHERE LOWER(username) = ?";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -4913,7 +5413,90 @@ public class DataStore {
                 }
             }
         } catch (SQLException ignored) {}
-        return 2;
+        return null;
+    }
+
+    public static int getUserIdByUsername(String username) {
+        Integer id = findUserIdByUsername(username);
+        return id != null ? id : 2;
+    }
+
+    public static int getOrCreateChatbotConversation(int userId) {
+        ChatbotSessionDTO s = getOrCreateChatbotSession(userId, null, null);
+        return s != null ? s.getId() : 1;
+    }
+
+    public static List<Book> searchBooksForChatbot(String query, String category, Double maxPrice, Double minPrice, String author, String publisher, Boolean inStockOnly) {
+        List<Book> list = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("SELECT b.id, b.code, b.title, b.author, b.publisher, b.price, b.original_price, b.category, "
+                + "b.stock, b.rating, b.review_count, b.image, b.description, b.promotion, b.is_bestseller, b.publish_year, "
+                + "b.page_count, b.weight, b.dimensions, b.cover_format, b.status, "
+                + "COALESCE(k.quantity, b.stock) AS kho_qty, COALESCE(k.status, IF(b.stock > 0, 'CON_HANG', 'HET_HANG')) AS kho_status "
+                + "FROM books b LEFT JOIN kho k ON b.id = k.book_id WHERE 1=1 ");
+
+        List<Object> params = new ArrayList<>();
+
+        if (query != null && !query.trim().isEmpty()) {
+            String kw = "%" + query.trim().toLowerCase() + "%";
+            sql.append("AND (LOWER(b.title) LIKE ? OR LOWER(b.code) LIKE ? OR LOWER(b.author) LIKE ? OR LOWER(b.description) LIKE ?) ");
+            params.add(kw);
+            params.add(kw);
+            params.add(kw);
+            params.add(kw);
+        }
+
+        if (author != null && !author.trim().isEmpty()) {
+            sql.append("AND LOWER(b.author) LIKE ? ");
+            params.add("%" + author.trim().toLowerCase() + "%");
+        }
+
+        if (publisher != null && !publisher.trim().isEmpty()) {
+            sql.append("AND LOWER(b.publisher) LIKE ? ");
+            params.add("%" + publisher.trim().toLowerCase() + "%");
+        }
+
+        if (category != null && !category.trim().isEmpty() && !category.equalsIgnoreCase("ALL") && !category.equalsIgnoreCase("Tất cả")) {
+            sql.append("AND LOWER(b.category) LIKE ? ");
+            params.add("%" + category.trim().toLowerCase() + "%");
+        }
+
+        if (maxPrice != null && maxPrice > 0) {
+            sql.append("AND b.price <= ? ");
+            params.add(maxPrice);
+        }
+
+        if (minPrice != null && minPrice > 0) {
+            sql.append("AND b.price >= ? ");
+            params.add(minPrice);
+        }
+
+        if (Boolean.TRUE.equals(inStockOnly)) {
+            sql.append("AND b.stock > 0 AND b.status = 'DANG_KINH_DOAN' ");
+        }
+
+        sql.append("ORDER BY b.is_bestseller DESC, b.stock DESC, b.id ASC LIMIT 10");
+
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                ps.setObject(i + 1, params.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Book b = extractBookFromResultSet(rs);
+                    int kQty = rs.getInt("kho_qty");
+                    String kStatus = rs.getString("kho_status");
+                    if ("HET_HANG".equalsIgnoreCase(kStatus) || kQty <= 0) {
+                        b.setStock(0);
+                    }
+                    list.add(b);
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("⚠️ Lỗi searchBooksForChatbot: " + e.getMessage());
+        }
+
+        return list;
     }
 
     // =========================================================================

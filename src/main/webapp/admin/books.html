@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -363,7 +363,7 @@
             position: fixed;
             bottom: 24px;
             right: 24px;
-            z-index: 10000;
+            z-index: 100000;
             display: flex;
             flex-direction: column;
             gap: 10px;
@@ -586,6 +586,13 @@
                             <div class="summary-pill-label">Đã hết hàng (= 0)</div>
                         </div>
                     </div>
+                    <div class="summary-pill">
+                        <div class="summary-pill-icon" style="background: #f1f5f9; color: #64748b;"><i class="fas fa-ban"></i></div>
+                        <div>
+                            <div class="summary-pill-val" id="cntDiscontinued">0</div>
+                            <div class="summary-pill-label">Ngừng kinh doanh</div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- 2. BỘ LỌC VÀ TÌM KIẾM ĐA TIÊU CHÍ -->
@@ -608,8 +615,10 @@
                     </select>
 
                     <select id="filterStockStatus" class="filter-select" onchange="loadBooksData()">
-                        <option value="all">Trạng thái kho: Tất cả</option>
-                        <option value="in_stock">Còn hàng (&gt; 0)</option>
+                        <option value="all">Trạng thái: Tất cả</option>
+                        <option value="active">Đang kinh doanh</option>
+                        <option value="discontinued">Ngừng kinh doanh</option>
+                        <option value="in_stock">Còn hàng (&gt; 5)</option>
                         <option value="low_stock">Sắp hết hàng (&le; 5)</option>
                         <option value="out_of_stock">Hết hàng (= 0)</option>
                     </select>
@@ -688,8 +697,9 @@
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Mã sách (ISBN / Code)</label>
-                            <input type="text" id="bookCode" class="form-control" placeholder="Để trống tự tạo (VD: MS001)">
+                            <label class="form-label">Mã sách (ISBN / Code) <span class="text-muted" style="font-weight: 400; font-size: 11px;">(Duy nhất)</span></label>
+                            <input type="text" id="bookCode" class="form-control" placeholder="Để trống tự tạo (VD: MS001)" oninput="validateBookCodeRealtime()">
+                            <div class="invalid-feedback" id="errBookCode">Mã sách đã tồn tại trên hệ thống.</div>
                         </div>
                     </div>
 
@@ -813,6 +823,12 @@
                     </div>
                 </div>
 
+                <!-- Alert Box khi có lỗi (ví dụ trùng mã sách) -->
+                <div id="bookModalAlert" style="display: none; align-items: center; gap: 12px; margin: 0 24px 16px 24px; padding: 12px 18px; background: #fef2f2; border: 1.5px solid #f87171; border-radius: 10px; color: #b91c1c; font-size: 13.5px; box-shadow: 0 2px 8px rgba(220, 38, 38, 0.08);">
+                    <i class="fas fa-circle-exclamation" style="font-size: 20px; color: #dc2626; flex-shrink: 0;"></i>
+                    <div style="flex: 1; line-height: 1.5;" id="bookModalAlertText">Mã sách đã tồn tại trên hệ thống! Vui lòng đổi mã sách khác.</div>
+                </div>
+
                 <div class="modal-footer">
                     <button type="button" class="btn-admin btn-admin-secondary" onclick="closeModal('bookModal')">Hủy bỏ</button>
                     <button type="submit" class="btn-admin btn-admin-primary" id="btnSaveBook">
@@ -892,28 +908,29 @@
     </div>
 
     <!-- ========================================================================= -->
-    <!-- MODAL 4: XÁC NHẬN XÓA SÁCH (#deleteModal) -->
+    <!-- MODAL 4: XÁC NHẬN XÓA / NGỪNG KINH DOANH SÁCH (#deleteModal) -->
     <!-- ========================================================================= -->
     <div class="modal-overlay" id="deleteModal">
-        <div class="modal-container" style="max-width: 450px;">
-            <div class="modal-header" style="background: #fef2f2;">
-                <div class="modal-title" style="color: #dc2626;">
+        <div class="modal-container" style="max-width: 480px;">
+            <div class="modal-header" id="deleteModalHeader" style="background: #fef2f2;">
+                <div class="modal-title" id="deleteModalTitle" style="color: #dc2626;">
                     <i class="fas fa-triangle-exclamation"></i>
-                    <span>Xác Nhận Xóa Sách</span>
+                    <span>Xác Nhận Thao Tác Sách</span>
                 </div>
                 <button type="button" class="modal-close-btn" onclick="closeModal('deleteModal')"><i class="fas fa-xmark"></i></button>
             </div>
-            <div class="modal-body" style="text-align: center; padding: 24px 16px;">
+            <div class="modal-body" style="text-align: center; padding: 24px 20px;">
                 <input type="hidden" id="deleteBookId" value="0">
-                <div style="width: 56px; height: 56px; background: #fee2e2; color: #dc2626; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 16px;">
+                <div id="deleteModalIconBox" style="width: 56px; height: 56px; background: #fee2e2; color: #dc2626; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 16px;">
                     <i class="fas fa-trash-can"></i>
                 </div>
-                <h3 style="font-size: 16px; color: #0f172a; margin-bottom: 8px;">Bạn có chắc chắn muốn xóa sách này không?</h3>
-                <p style="font-size: 13.5px; color: #64748b;" id="deleteBookTitleText">Sách sẽ bị xóa khỏi cơ sở dữ liệu hệ thống.</p>
+                <h3 id="deleteModalHeading" style="font-size: 16px; color: #0f172a; margin-bottom: 8px;">Bạn có chắc chắn muốn xóa sách này không?</h3>
+                <p style="font-size: 14px; color: #334155; margin-bottom: 6px;" id="deleteBookTitleText">Đang kiểm tra ràng buộc dữ liệu...</p>
+                <div id="deleteModalNoticeBox" style="display: none;"></div>
             </div>
-            <div class="modal-footer" style="justify-content: center;">
+            <div class="modal-footer" style="justify-content: center; gap: 12px;">
                 <button type="button" class="btn-admin btn-admin-secondary" onclick="closeModal('deleteModal')">Hủy bỏ</button>
-                <button type="button" class="btn-admin" style="background: #dc2626; color: #fff; border: none;" onclick="confirmDeleteBook()">
+                <button type="button" class="btn-admin" id="btnConfirmDeleteBook" style="background: #dc2626; color: #fff; border: none;" onclick="confirmDeleteBook()">
                     <i class="fas fa-trash"></i> Xác nhận xóa
                 </button>
             </div>
@@ -1009,9 +1026,13 @@
 
             let html = '';
             books.forEach((b, idx) => {
-                // Trạng thái tồn kho
+                const isDiscontinued = (b.status === 'NGUNG_KINH_DOAN');
+
+                // Trạng thái kinh doanh / tồn kho
                 let statusBadge = '';
-                if (b.stock > 5) {
+                if (isDiscontinued) {
+                    statusBadge = `<span class="badge-status" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 700;"><i class="fas fa-ban"></i> Ngừng kinh doanh</span>`;
+                } else if (b.stock > 5) {
                     statusBadge = `<span class="badge-status badge-success"><i class="fas fa-circle-check"></i> Còn hàng</span>`;
                 } else if (b.stock > 0) {
                     statusBadge = `<span class="badge-status badge-warning"><i class="fas fa-triangle-exclamation"></i> Sắp hết hàng</span>`;
@@ -1019,18 +1040,35 @@
                     statusBadge = `<span class="badge-status badge-danger"><i class="fas fa-circle-xmark"></i> Hết hàng</span>`;
                 }
 
-                let stockCls = b.stock > 5 ? 'stock-ok' : (b.stock > 0 ? 'stock-warn' : 'stock-empty');
+                let stockCls = isDiscontinued ? 'stock-empty' : (b.stock > 5 ? 'stock-ok' : (b.stock > 0 ? 'stock-warn' : 'stock-empty'));
+
+                let actionButtonsHtml = `
+                    <button type="button" class="btn-act btn-action-info" onclick="viewBookDetail(${b.id})" title="Xem chi tiết"><i class="fas fa-eye"></i></button>
+                    <button type="button" class="btn-act btn-action-primary" onclick="openEditBookModal(${b.id})" title="Chỉnh sửa"><i class="fas fa-pen"></i></button>
+                `;
+                if (isDiscontinued) {
+                    actionButtonsHtml += `
+                        <button type="button" class="btn-act btn-action-success" onclick="reactivateBook(${b.id}, '${escapeJsString(b.title)}')" title="Mở lại kinh doanh"><i class="fas fa-rotate-left"></i></button>
+                        <button type="button" class="btn-act btn-action-danger" onclick="openDeleteModal(${b.id}, '${escapeJsString(b.title)}')" title="Xóa sách"><i class="fas fa-trash"></i></button>
+                    `;
+                } else {
+                    actionButtonsHtml += `
+                        <button type="button" class="btn-act btn-action-warning" onclick="openStockModal(${b.id})" title="Cập nhật tồn kho"><i class="fas fa-boxes-stacked"></i></button>
+                        <button type="button" class="btn-act btn-action-danger" onclick="openDeleteModal(${b.id}, '${escapeJsString(b.title)}')" title="Xóa sách / Ngừng kinh doanh"><i class="fas fa-trash"></i></button>
+                    `;
+                }
 
                 html += `
-                    <tr>
+                    <tr style="${isDiscontinued ? 'background: #f8fafc; opacity: 0.88;' : ''}">
                         <td style="font-weight: 600; color: #64748b;">${idx + 1}</td>
                         <td><span class="book-code-badge">${escapeHtml(b.code)}</span></td>
                         <td>
                             <div class="book-title-cell">
                                 <img src="${escapeAttr(b.image)}" class="book-img-thumb" onerror="this.src='/images/default-book.jpg';">
                                 <div>
-                                    <div class="book-title-text">${escapeHtml(b.title)}</div>
+                                    <div class="book-title-text" style="${isDiscontinued ? 'text-decoration: line-through; color: #64748b;' : ''}">${escapeHtml(b.title)}</div>
                                     ${b.isBestSeller ? '<span style="font-size: 10px; background: #fef3c7; color: #d97706; font-weight: 800; padding: 1px 5px; border-radius: 4px;"><i class="fas fa-fire"></i> BestSeller</span>' : ''}
+                                    ${isDiscontinued ? '<span style="font-size: 10px; background: #f1f5f9; color: #475569; font-weight: 700; padding: 1px 5px; border-radius: 4px; border: 1px solid #cbd5e1; margin-left: 4px;">Ngừng kinh doanh</span>' : ''}
                                 </div>
                             </div>
                         </td>
@@ -1047,10 +1085,7 @@
                         <td>${statusBadge}</td>
                         <td style="text-align: center;">
                             <div class="btn-actions-group">
-                                <button type="button" class="btn-act btn-action-info" onclick="viewBookDetail(${b.id})" title="Xem chi tiết"><i class="fas fa-eye"></i></button>
-                                <button type="button" class="btn-act btn-action-primary" onclick="openEditBookModal(${b.id})" title="Chỉnh sửa"><i class="fas fa-pen"></i></button>
-                                <button type="button" class="btn-act btn-action-warning" onclick="openStockModal(${b.id})" title="Cập nhật tồn kho"><i class="fas fa-boxes-stacked"></i></button>
-                                <button type="button" class="btn-act btn-action-danger" onclick="openDeleteModal(${b.id}, '${escapeJsString(b.title)}')" title="Xóa sách"><i class="fas fa-trash"></i></button>
+                                ${actionButtonsHtml}
                             </div>
                         </td>
                     </tr>
@@ -1062,14 +1097,19 @@
 
         function updateSummaryBar(books) {
             let total = books.length;
-            let inStock = books.filter(b => b.stock > 5).length;
-            let lowStock = books.filter(b => b.stock > 0 && b.stock <= 5).length;
-            let outOfStock = books.filter(b => b.stock === 0).length;
+            let discontinued = books.filter(b => b.status === 'NGUNG_KINH_DOAN').length;
+            let activeBooks = books.filter(b => b.status !== 'NGUNG_KINH_DOAN');
+            let inStock = activeBooks.filter(b => b.stock > 5).length;
+            let lowStock = activeBooks.filter(b => b.stock > 0 && b.stock <= 5).length;
+            let outOfStock = activeBooks.filter(b => b.stock === 0).length;
 
             document.getElementById('cntTotalBooks').innerText = total;
             document.getElementById('cntInStock').innerText = inStock;
             document.getElementById('cntLowStock').innerText = lowStock;
             document.getElementById('cntOutOfStock').innerText = outOfStock;
+            if (document.getElementById('cntDiscontinued')) {
+                document.getElementById('cntDiscontinued').innerText = discontinued;
+            }
             document.getElementById('sidebarLowStockBadge').innerText = lowStock + outOfStock;
         }
 
@@ -1180,6 +1220,38 @@
                 .catch(err => showToast('Lỗi kết nối', 'Không thể tải chi tiết sách!', 'error'));
         }
 
+        function validateBookCodeRealtime() {
+            const input = document.getElementById('bookCode');
+            const err = document.getElementById('errBookCode');
+            const alertBox = document.getElementById('bookModalAlert');
+            if (!input) return;
+            const code = input.value.trim();
+            const id = parseInt(document.getElementById('bookId').value) || 0;
+            if (!code) {
+                input.classList.remove('is-invalid');
+                if (err) err.style.display = 'none';
+                if (alertBox) alertBox.style.display = 'none';
+                return;
+            }
+            const booksList = Array.isArray(allBooksData) ? allBooksData : [];
+            const dup = booksList.find(b => b.code && b.code.trim().toLowerCase() === code.toLowerCase() && b.id !== id);
+            if (dup) {
+                input.classList.add('is-invalid');
+                if (err) {
+                    err.innerText = `Mã sách "${code}" đã tồn tại trên hệ thống (Sách: "${dup.title}"). Vui lòng đổi mã sách khác!`;
+                    err.style.display = 'block';
+                }
+                if (alertBox) {
+                    alertBox.style.display = 'flex';
+                    document.getElementById('bookModalAlertText').innerHTML = `<strong>Mã sách đã tồn tại!</strong> Mã sách "<strong>${escapeHtml(code)}</strong>" đã tồn tại trên hệ thống (Sách: "<em>${escapeHtml(dup.title)}</em>"). Vui lòng đổi mã sách khác!`;
+                }
+                return;
+            }
+            input.classList.remove('is-invalid');
+            if (err) err.style.display = 'none';
+            if (alertBox) alertBox.style.display = 'none';
+        }
+
         function saveBookForm(e) {
             e.preventDefault();
             clearValidationErrors();
@@ -1234,6 +1306,33 @@
                 hasError = true;
             }
 
+            // Kiểm tra trùng mã sách ở client
+            if (code) {
+                const booksList = Array.isArray(allBooksData) ? allBooksData : [];
+                const dup = booksList.find(b => b.code && b.code.trim().toLowerCase() === code.toLowerCase() && b.id !== id);
+                if (dup) {
+                    showFieldError('bookCode', 'errBookCode', `Mã sách "${code}" đã tồn tại trên hệ thống (Sách: "${dup.title}"). Vui lòng đổi mã sách khác!`);
+                    
+                    const alertBox = document.getElementById('bookModalAlert');
+                    if (alertBox) {
+                        alertBox.style.display = 'flex';
+                        document.getElementById('bookModalAlertText').innerHTML = `<strong>Mã sách đã tồn tại!</strong> Mã sách "<strong>${escapeHtml(code)}</strong>" đã tồn tại trên hệ thống (Sách: "<em>${escapeHtml(dup.title)}</em>"). Vui lòng đổi mã sách khác!`;
+                    }
+                    
+                    showToast('Mã sách đã tồn tại', `Mã sách "${code}" đã tồn tại trên hệ thống! Vui lòng đổi mã sách khác.`, 'error');
+                    
+                    // Cuộn modal lên ô mã sách để người dùng thấy rõ
+                    const modalContainer = document.querySelector('#bookModal .modal-container');
+                    if (modalContainer) {
+                        modalContainer.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                    const codeInput = document.getElementById('bookCode');
+                    if (codeInput) codeInput.focus();
+
+                    hasError = true;
+                }
+            }
+
             if (hasError) return;
 
             const payload = {
@@ -1271,7 +1370,22 @@
                     closeModal('bookModal');
                     loadBooksData();
                 } else {
-                    showToast('Không thể lưu', data.message || 'Dữ liệu không hợp lệ!', 'error');
+                    const isCodeErr = data.message && (data.message.toLowerCase().includes('mã sách') || data.message.toLowerCase().includes('mã'));
+                    if (isCodeErr) {
+                        showFieldError('bookCode', 'errBookCode', data.message);
+                        const modalContainer = document.querySelector('#bookModal .modal-container');
+                        if (modalContainer) {
+                            modalContainer.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
+                        const codeInput = document.getElementById('bookCode');
+                        if (codeInput) codeInput.focus();
+                    }
+                    const alertBox = document.getElementById('bookModalAlert');
+                    if (alertBox) {
+                        alertBox.style.display = 'flex';
+                        document.getElementById('bookModalAlertText').innerHTML = `<strong>${isCodeErr ? 'Mã sách đã tồn tại!' : 'Không thể lưu!'}</strong> ${escapeHtml(data.message || 'Vui lòng đổi mã sách khác.')}`;
+                    }
+                    showToast(isCodeErr ? 'Mã sách đã tồn tại' : 'Không thể lưu', data.message || 'Mã sách đã tồn tại trên hệ thống! Vui lòng đổi mã sách khác.', 'error');
                 }
             })
             .catch(err => {
@@ -1377,37 +1491,199 @@
         }
 
         // =========================================================================
-        // 6. XÓA SÁCH (CÓ KIỂM TRA ĐƠN HÀNG CHƯA HOÀN TẤT)
+        // 6. XÓA SÁCH HOẶC NGỪNG KINH DOANH (KIỂM TRA CT_DON_HANG THEO NGHIỆP VỤ)
         // =========================================================================
-        function openDeleteModal(bookId, bookTitle) {
+        async function openDeleteModal(bookId, bookTitle) {
             document.getElementById('deleteBookId').value = bookId;
-            document.getElementById('deleteBookTitleText').innerText = `Sách: "${bookTitle}"`;
+
+            const modalHeader = document.getElementById('deleteModalHeader');
+            const modalTitle = document.getElementById('deleteModalTitle');
+            const modalIconBox = document.getElementById('deleteModalIconBox');
+            const modalHeading = document.getElementById('deleteModalHeading');
+            const bookTitleText = document.getElementById('deleteBookTitleText');
+            const noticeBox = document.getElementById('deleteModalNoticeBox');
+            const btnConfirm = document.getElementById('btnConfirmDeleteBook');
+
+            // Hiển thị trạng thái kiểm tra hệ thống ban đầu
+            if (modalHeader) modalHeader.style.background = '#f8fafc';
+            if (modalTitle) {
+                modalTitle.style.color = '#334155';
+                modalTitle.innerHTML = `<i class="fas fa-spinner fa-spin"></i> <span>Đang kiểm tra dữ liệu liên quan...</span>`;
+            }
+            if (modalIconBox) {
+                modalIconBox.style.background = '#e2e8f0';
+                modalIconBox.style.color = '#64748b';
+                modalIconBox.innerHTML = `<i class="fas fa-circle-notch fa-spin"></i>`;
+            }
+            if (modalHeading) modalHeading.innerText = 'Đang kiểm tra dữ liệu trong bảng CT_DON_HANG...';
+            if (bookTitleText) bookTitleText.innerHTML = `Sách: <strong>${escapeHtml(bookTitle)}</strong>`;
+            if (noticeBox) noticeBox.style.display = 'none';
+            if (btnConfirm) {
+                btnConfirm.disabled = true;
+                btnConfirm.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Đang kiểm tra...`;
+            }
+
             openModal('deleteModal');
+
+            try {
+                // a. Admin click "Xóa" -> Hệ thống kiểm tra dữ liệu liên quan trong bảng CT_DON_HANG trước khi thực hiện
+                const res = await fetch(`/api/admin/books/check-delete?id=${bookId}`);
+                const data = await res.json();
+
+                if (btnConfirm) btnConfirm.disabled = false;
+
+                if (data && data.success) {
+                    if (data.hasOrders) {
+                        // b. Nếu sách đã phát sinh đơn hàng hoặc còn liên quan đến dữ liệu cần bảo toàn:
+                        // Chuyển sang Ngừng kinh doanh
+                        if (modalHeader) modalHeader.style.background = '#fffbeb';
+                        if (modalTitle) {
+                            modalTitle.style.color = '#d97706';
+                            modalTitle.innerHTML = `<i class="fas fa-triangle-exclamation"></i> <span>Xác Nhận Ngừng Kinh Doanh</span>`;
+                        }
+                        if (modalIconBox) {
+                            modalIconBox.style.background = '#fef3c7';
+                            modalIconBox.style.color = '#d97706';
+                            modalIconBox.innerHTML = `<i class="fas fa-ban"></i>`;
+                        }
+                        if (modalHeading) {
+                            modalHeading.innerText = 'Chuyển sách sang trạng thái "Ngừng kinh doanh"';
+                        }
+                        if (bookTitleText) {
+                            bookTitleText.innerHTML = `Sách: <strong>${escapeHtml(data.title)}</strong> (Mã: <code>${escapeHtml(data.code)}</code>)`;
+                        }
+                        if (noticeBox) {
+                            noticeBox.style.display = 'block';
+                            noticeBox.style.background = '#fffbeb';
+                            noticeBox.style.border = '1px solid #fde68a';
+                            noticeBox.style.color = '#92400e';
+                            noticeBox.style.borderRadius = '8px';
+                            noticeBox.style.padding = '12px 14px';
+                            noticeBox.style.margin = '14px 0';
+                            noticeBox.style.textAlign = 'left';
+                            noticeBox.style.fontSize = '13.5px';
+                            noticeBox.style.lineHeight = '1.5';
+                            noticeBox.innerHTML = `
+                                <div style="font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                                    <i class="fas fa-shield-halved"></i> Dữ liệu cần bảo toàn trong bảng CT_DON_HANG
+                                </div>
+                                Sách này đã phát sinh <strong>${data.orderCount} đơn hàng</strong> trong bảng <code>CT_DON_HANG</code>.
+                                <br>Để bảo toàn lịch sử giao dịch và dữ liệu tài chính, hệ thống <strong>không xóa trực tiếp</strong> mà chuyển trạng thái sách sang <strong>"Ngừng kinh doanh"</strong>.
+                            `;
+                        }
+                        if (btnConfirm) {
+                            btnConfirm.style.background = '#d97706';
+                            btnConfirm.innerHTML = `<i class="fas fa-ban"></i> Chuyển sang Ngừng kinh doanh`;
+                        }
+                    } else {
+                        // c. Nếu sách chưa phát sinh dữ liệu liên quan và đủ điều kiện xóa:
+                        // Xóa bản ghi tương ứng trong bảng SACH
+                        if (modalHeader) modalHeader.style.background = '#fef2f2';
+                        if (modalTitle) {
+                            modalTitle.style.color = '#dc2626';
+                            modalTitle.innerHTML = `<i class="fas fa-trash-can"></i> <span>Xác Nhận Xóa Sách</span>`;
+                        }
+                        if (modalIconBox) {
+                            modalIconBox.style.background = '#fee2e2';
+                            modalIconBox.style.color = '#dc2626';
+                            modalIconBox.innerHTML = `<i class="fas fa-trash-can"></i>`;
+                        }
+                        if (modalHeading) {
+                            modalHeading.innerText = 'Bạn có chắc chắn muốn xóa sách này không?';
+                        }
+                        if (bookTitleText) {
+                            bookTitleText.innerHTML = `Sách: <strong>${escapeHtml(data.title)}</strong> (Mã: <code>${escapeHtml(data.code)}</code>)`;
+                        }
+                        if (noticeBox) {
+                            noticeBox.style.display = 'block';
+                            noticeBox.style.background = '#f0fdf4';
+                            noticeBox.style.border = '1px solid #bbf7d0';
+                            noticeBox.style.color = '#166534';
+                            noticeBox.style.borderRadius = '8px';
+                            noticeBox.style.padding = '12px 14px';
+                            noticeBox.style.margin = '14px 0';
+                            noticeBox.style.textAlign = 'left';
+                            noticeBox.style.fontSize = '13.5px';
+                            noticeBox.style.lineHeight = '1.5';
+                            noticeBox.innerHTML = `
+                                <div style="font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                                    <i class="fas fa-circle-check"></i> Đủ điều kiện xóa sách
+                                </div>
+                                Sách này <strong>chưa phát sinh đơn hàng</strong> nào trong bảng <code>CT_DON_HANG</code> và không có dữ liệu cần bảo toàn.
+                                <br>Bản ghi tương ứng trong bảng <code>SACH</code> sẽ được xóa vĩnh viễn theo đúng các ràng buộc dữ liệu.
+                            `;
+                        }
+                        if (btnConfirm) {
+                            btnConfirm.style.background = '#dc2626';
+                            btnConfirm.innerHTML = `<i class="fas fa-trash"></i> Xác nhận xóa sách`;
+                        }
+                    }
+                } else {
+                    showToast('Lỗi', data.message || 'Không thể kiểm tra dữ liệu sách!', 'error');
+                    closeModal('deleteModal');
+                }
+            } catch (err) {
+                console.error('Lỗi kiểm tra xóa sách:', err);
+                showToast('Lỗi kết nối', 'Không thể kết nối máy chủ để kiểm tra ràng buộc đơn hàng!', 'error');
+                closeModal('deleteModal');
+            }
         }
 
-        function confirmDeleteBook() {
+        async function confirmDeleteBook() {
             const bookId = parseInt(document.getElementById('deleteBookId').value);
+            const btn = document.getElementById('btnConfirmDeleteBook');
+            if (btn) btn.disabled = true;
 
-            fetch('/api/admin/books/delete', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-                body: `id=${bookId}`
-            })
-            .then(res => res.json())
-            .then(data => {
+            try {
+                const res = await fetch('/api/admin/books/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                    body: `id=${bookId}`
+                });
+                const data = await res.json();
                 closeModal('deleteModal');
+
                 if (data.success) {
-                    showToast('Thành công', 'Xóa sách thành công.', 'success');
+                    if (data.action === 'DISCONTINUED') {
+                        // b. Hiển thị thông báo và cập nhật danh sách sách
+                        showToast('Chuyển trạng thái', data.message || 'Đã chuyển trạng thái sách sang Ngừng kinh doanh.', 'warning');
+                    } else {
+                        // c. Hiển thị thông báo xóa sách thành công. Danh sách sách được cập nhật trên màn hình.
+                        showToast('Thành công', data.message || 'Xóa sách thành công khỏi cơ sở dữ liệu.', 'success');
+                    }
                     loadBooksData();
                 } else {
-                    // Hiển thị thông báo lỗi rõ ràng nếu sách đang nằm trong đơn hàng chưa hoàn tất
-                    showToast('Không thể xóa', data.message || 'Không thể xóa sách này!', 'error');
+                    showToast('Không thể thực hiện', data.message || 'Thao tác không thành công!', 'error');
                 }
-            })
-            .catch(err => {
+            } catch (err) {
                 closeModal('deleteModal');
-                showToast('Lỗi kết nối', 'Có lỗi khi thực hiện xóa sách!', 'error');
-            });
+                showToast('Lỗi kết nối', 'Có lỗi xảy ra khi thực hiện thao tác!', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function reactivateBook(bookId, bookTitle) {
+            if (!confirm(`Bạn có chắc chắn muốn mở lại kinh doanh cho cuốn sách "${bookTitle}" không?`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/admin/books/reactivate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                    body: `id=${bookId}`
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showToast('Thành công', data.message || 'Đã mở lại kinh doanh cho sách thành công.', 'success');
+                    loadBooksData();
+                } else {
+                    showToast('Lỗi', data.message || 'Không thể khôi phục trạng thái sách!', 'error');
+                }
+            } catch (e) {
+                showToast('Lỗi kết nối', 'Có lỗi kết nối máy chủ!', 'error');
+            }
         }
 
         // =========================================================================
@@ -1415,6 +1691,10 @@
         // =========================================================================
         function openModal(modalId) {
             document.getElementById(modalId).classList.add('active');
+            if (modalId === 'bookModal') {
+                const alertBox = document.getElementById('bookModalAlert');
+                if (alertBox) alertBox.style.display = 'none';
+            }
         }
 
         function closeModal(modalId) {
@@ -1424,7 +1704,9 @@
         function showFieldError(inputId, errId, msg) {
             const input = document.getElementById(inputId);
             const err = document.getElementById(errId);
-            if (input) input.classList.add('is-invalid');
+            if (input) {
+                input.classList.add('is-invalid');
+            }
             if (err) {
                 err.innerText = msg;
                 err.style.display = 'block';
@@ -1434,6 +1716,8 @@
         function clearValidationErrors() {
             document.querySelectorAll('.form-control').forEach(el => el.classList.remove('is-invalid'));
             document.querySelectorAll('.invalid-feedback').forEach(el => el.style.display = 'none');
+            const alertBox = document.getElementById('bookModalAlert');
+            if (alertBox) alertBox.style.display = 'none';
         }
 
         function previewImage(url) {

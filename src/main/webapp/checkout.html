@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đặt Hàng & Thanh Toán - Bookora | Tiệm Sách Tri Thức</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/style.css?v=20261018_square">
+    <link rel="stylesheet" href="/css/style.css?v=20261123_neat">
     <!-- Bookora Brand Favicon -->
     <!-- Bookora Brand Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261112">
@@ -209,8 +209,11 @@
                     <!-- BƯỚC 5: TÓM TẮT ĐƠN HÀNG (CT_DON_HANG & KIỂM TRA TỒN KHO) -->
                     <div class="checkout-summary-card">
                         <div class="summary-card-header">
-                            <h3><i class="fas fa-receipt"></i> Đơn Hàng Của Bạn (<span id="summaryItemCount">0</span> cuốn)</h3>
-                            <a href="/cart" class="link-edit-cart"><i class="fas fa-pen"></i> Sửa giỏ</a>
+                            <div class="summary-header-left">
+                                <h3 id="summaryCardTitle"><i class="fas fa-receipt text-orange"></i> <span id="summaryTitleText">Đơn Hàng Của Bạn</span></h3>
+                                <span class="summary-count-badge" id="summaryCountBadge"><span id="summaryItemCount">0</span> cuốn</span>
+                            </div>
+                            <a href="/cart" class="link-edit-cart" id="linkEditCart"><i class="fas fa-pen"></i> Sửa giỏ</a>
                         </div>
                         
                         <!-- Danh sách sản phẩm trong giỏ hàng -->
@@ -305,8 +308,12 @@
             <h4><i class="fas fa-map-location-dot"></i> Thêm Địa Chỉ Nhận Hàng Mới</h4>
             <button type="button" class="btn-close-modal" onclick="closeAddAddressModal()">&times;</button>
         </div>
-        <form onsubmit="handleSaveNewAddress(event)">
+        <form novalidate onsubmit="handleSaveNewAddress(event)">
             <div class="modal-body-custom">
+                <div class="address-modal-alert" id="addressModalAlert" style="display: none;">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <span id="addressModalAlertText">Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ. Vui lòng nhập lại thông tin nhận hàng!</span>
+                </div>
                 <div class="form-row-2">
                     <div class="form-group-custom">
                         <label class="form-label-bold">Họ và tên người nhận <span class="required-star">*</span></label>
@@ -314,7 +321,7 @@
                     </div>
                     <div class="form-group-custom">
                         <label class="form-label-bold">Số điện thoại <span class="required-star">*</span></label>
-                        <input type="tel" id="newAddrPhone" class="form-input-custom" placeholder="Ví dụ: 0912345678" required pattern="[0-9]{10,11}">
+                        <input type="tel" id="newAddrPhone" class="form-input-custom" placeholder="Ví dụ: 0912345678" required>
                     </div>
                 </div>
 
@@ -439,7 +446,7 @@
     <div class="toast-container" id="toastContainer"></div>
 
     <!-- Scripts -->
-    <script src="/js/app.js?v=20261119_img_fix"></script>
-    <script src="/js/checkout.js?v=20261119_img_fix"></script>
+    <script src="/js/app.js?v=20261123_buynow"></script>
+    <script src="/js/checkout.js?v=20261123_buynow"></script>
 </body>
 </html>

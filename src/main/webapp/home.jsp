@@ -1,4 +1,4 @@
-﻿<%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
+<%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ page import="com.bookstore.model.User, com.bookstore.model.Book, com.bookstore.data.DataStore, java.util.List" %>
 <%
     User currentUser = (User) request.getAttribute("currentUser");
@@ -215,9 +215,9 @@
             <!-- Cột trái: Dynamic Slider Banner (71% Width) -->
             <div class="banner-slider-container" id="mainBannerSlider">
                 <div class="banner-slider-wrapper">
-                    <!-- Banner 1: Halloween & Autumn Deal -->
-                    <div class="banner-slide" onclick="location.href='promotions.html'" title="Săn Deal Tháng 10 Ma Mị - Giảm đến 30%">
-                        <img src="/images/banners/banner1.jpg" alt="Tháng 10 Ma Mị - Săn Deal Mê Lý" class="banner-img">
+                    <!-- Banner 1: Sự Kiện Tháng 11 Tri Ân & Siêu Sale -->
+                    <div class="banner-slide" onclick="location.href='promotions.html'" title="Tháng 11 Tri Ân - Săn Deal Cực Đỉnh Giảm Đến 30%">
+                        <img src="/images/banners/banner1.jpg" alt="Tháng 11 Tri Ân - Săn Deal Cực Đỉnh" class="banner-img">
                     </div>
                     <!-- Banner 2: Tủ Sách Nói & Thiếu Nhi -->
                     <div class="banner-slide" onclick="location.href='category.html?type=K%E1%BB%B9%20n%C4%83ng%20s%E1%BB%91ng'" title="Tủ Sách Nói & Thiếu Nhi - Khơi Mở Tri Thức">

@@ -55,6 +55,7 @@ CREATE TABLE `books` (
     `weight` INT DEFAULT 350,
     `dimensions` VARCHAR(100) DEFAULT '21 x 13.5 x 1.2 cm',
     `cover_format` VARCHAR(50) DEFAULT 'Bìa Mềm',
+    `status` VARCHAR(50) NOT NULL DEFAULT 'DANG_KINH_DOAN',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -351,9 +352,14 @@ DROP TABLE IF EXISTS `chatbot_tin_nhan`;
 DROP TABLE IF EXISTS `chatbot_hoi_thoai`;
 CREATE TABLE `chatbot_hoi_thoai` (
     `HoiThoaiID` INT AUTO_INCREMENT PRIMARY KEY,
-    `KhachHangID` INT NOT NULL,
+    `KhachHangID` INT NULL,
+    `session_code` VARCHAR(100) NULL,
+    `guest_id` VARCHAR(100) NULL,
     `ThoiGianBatDau` DATETIME DEFAULT CURRENT_TIMESTAMP,
     `TrangThai` VARCHAR(20) DEFAULT 'DANG_HOAT_DONG',
+    `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_cb_session_code` (`session_code`),
+    INDEX `idx_cb_guest_id` (`guest_id`),
     FOREIGN KEY (`KhachHangID`) REFERENCES `users`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -364,7 +370,7 @@ CREATE TABLE `chatbot_tin_nhan` (
     `NguoiGui` VARCHAR(20) NOT NULL, -- 'KHACH_HANG' hoặc 'CHATBOT'
     `ThoiGian` DATETIME DEFAULT CURRENT_TIMESTAMP,
     `HoiThoaiID` INT NOT NULL,
-    `KhachHangID` INT NOT NULL,
+    `KhachHangID` INT NULL,
     FOREIGN KEY (`HoiThoaiID`) REFERENCES `chatbot_hoi_thoai`(`HoiThoaiID`) ON DELETE CASCADE,
     FOREIGN KEY (`KhachHangID`) REFERENCES `users`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

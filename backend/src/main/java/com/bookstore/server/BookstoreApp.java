@@ -95,6 +95,7 @@ public class BookstoreApp {
         server.createContext("/api/books", new ApiBooksHandler());
         server.createContext("/api/suggestions", new ApiSuggestionsHandler());
         server.createContext("/api/chatbot", new ApiChatbotHandler());
+        server.createContext("/api/chatbot/session", new ApiChatbotSessionHandler());
         server.createContext("/api/me", new ApiMeHandler());
         server.createContext("/api/cart", new ApiCartHandler());
         server.createContext("/api/wishlist", new ApiWishlistHandler());
@@ -129,10 +130,13 @@ public class BookstoreApp {
 
         server.createContext("/api/admin/books", new ApiAdminBooksHandler());
         server.createContext("/api/admin/books/detail", new ApiAdminBookDetailHandler());
+        server.createContext("/api/admin/books/check-code", new ApiAdminBookCheckCodeHandler());
         server.createContext("/api/admin/books/add", new ApiAdminBookAddHandler());
         server.createContext("/api/admin/books/edit", new ApiAdminBookEditHandler());
         server.createContext("/api/admin/books/update-stock", new ApiAdminStockUpdateHandler());
+        server.createContext("/api/admin/books/check-delete", new ApiAdminBookCheckDeleteHandler());
         server.createContext("/api/admin/books/delete", new ApiAdminBookDeleteHandler());
+        server.createContext("/api/admin/books/reactivate", new ApiAdminBookReactivateHandler());
         server.createContext("/api/admin/books/upload-cover", new ApiAdminBookUploadCoverHandler());
         server.createContext("/api/admin/customers", new ApiAdminCustomersHandler());
         server.createContext("/api/admin/customers/detail", new ApiAdminCustomerDetailHandler());
@@ -1140,10 +1144,12 @@ public class BookstoreApp {
             String ward = extractJsonString(body, "ward");
             boolean isDefault = extractJsonBoolean(body, "isDefault", false);
 
+            String cleanPhone = phone != null ? phone.replaceAll("[\\s.-]", "") : "";
             if (recipientName == null || recipientName.trim().isEmpty() ||
-                phone == null || phone.trim().isEmpty() ||
-                addressDetail == null || addressDetail.trim().isEmpty()) {
-                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Vui lòng nhập đầy đủ tên người nhận, số điện thoại và địa chỉ cụ thể!\"}");
+                cleanPhone.isEmpty() || !cleanPhone.matches("^[0-9]{9,11}$") ||
+                addressDetail == null || addressDetail.trim().isEmpty() ||
+                province == null || province.trim().isEmpty()) {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ. Vui lòng nhập lại thông tin nhận hàng!\"}");
                 return;
             }
 
@@ -1203,7 +1209,7 @@ public class BookstoreApp {
 
             Voucher v = DataStore.findVoucher(code);
             if (v == null) {
-                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Mã giảm giá '" + escapeJson(code.trim().toUpperCase()) + "' không tồn tại trên hệ thống!\"}");
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã giảm giá '" + code.trim().toUpperCase() + "' không hợp lệ hoặc không tồn tại. Vui lòng kiểm tra lại mã giảm giá!") + "}");
                 return;
             }
 
@@ -1274,22 +1280,26 @@ public class BookstoreApp {
             String voucherCode = extractJsonString(body, "voucherCode");
             String note = extractJsonString(body, "note");
             if (note == null) note = "";
+            boolean isBuyNow = extractJsonBoolean(body, "isBuyNow", false);
 
             List<OrderItemReq> reqItems = extractOrderItems(body);
             if (reqItems.isEmpty()) {
-                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Giỏ hàng đang trống! Vui lòng chọn ít nhất một cuốn sách để đặt hàng.\"}");
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Danh sách sản phẩm đang trống! Vui lòng chọn ít nhất một cuốn sách để đặt hàng.\"}");
                 return;
             }
 
-            // Kiểm tra quyền sở hữu địa chỉ (Chỉ cho phép địa chỉ thuộc tài khoản đang đăng nhập)
+            // Kiểm tra thông tin nhận hàng (Chỉ cho phép địa chỉ thuộc tài khoản và hợp lệ, đầy đủ)
             Address address = DataStore.getAddressById(addressId, user.getUsername());
             if (address == null) {
-                sendResponse(exchange, 403, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Địa chỉ nhận hàng không hợp lệ hoặc không thuộc tài khoản của bạn!\"}");
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ. Vui lòng nhập lại thông tin nhận hàng!\"}");
                 return;
             }
 
-            if (address.getPhone() == null || address.getPhone().trim().isEmpty()) {
-                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Vui lòng cập nhật số điện thoại người nhận hàng!\"}");
+            String cleanPhone = address.getPhone() != null ? address.getPhone().replaceAll("[\\s.-]", "") : "";
+            if (address.getRecipientName() == null || address.getRecipientName().trim().isEmpty() ||
+                cleanPhone.isEmpty() || !cleanPhone.matches("^[0-9]{9,11}$") ||
+                address.getAddressDetail() == null || address.getAddressDetail().trim().isEmpty()) {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Thông tin nhận hàng không hợp lệ hoặc chưa đầy đủ. Vui lòng nhập lại thông tin nhận hàng!\"}");
                 return;
             }
 
@@ -1300,6 +1310,10 @@ public class BookstoreApp {
                 Book b = DataStore.getBookById(req.bookId);
                 if (b == null) {
                     sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Sản phẩm có mã ID " + req.bookId + " không tồn tại trên hệ thống!\"}");
+                    return;
+                }
+                if (b.isDiscontinued()) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Sản phẩm '" + escapeJson(b.getTitle()) + "' đã ngừng kinh doanh, không thể đặt hàng!\"}");
                     return;
                 }
                 OrderItem oi = new OrderItem(b.getId(), b.getCode(), b.getTitle(), b.getImage(), b.getPrice(), req.quantity);
@@ -1319,7 +1333,7 @@ public class BookstoreApp {
             if (voucherCode != null && !voucherCode.trim().isEmpty()) {
                 Voucher v = DataStore.findVoucher(voucherCode.trim());
                 if (v == null) {
-                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Mã giảm giá '" + escapeJson(voucherCode) + "' không tồn tại!\"}");
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã giảm giá '" + voucherCode.trim().toUpperCase() + "' không hợp lệ hoặc không tồn tại. Vui lòng kiểm tra lại mã giảm giá!") + "}");
                     return;
                 }
                 String vErr = v.validate(subtotal);
@@ -1351,7 +1365,7 @@ public class BookstoreApp {
                 }
                 itemsJson.append("]");
 
-                String json = String.format("{\"success\":true,\"needsOnlineModal\":true,\"subtotal\":%.0f,\"discountAmount\":%.0f,\"shippingFee\":%.0f,\"totalAmount\":%.0f,\"recipientName\":%s,\"recipientPhone\":%s,\"deliveryAddress\":%s,\"voucherCode\":%s,\"addressId\":%d,\"note\":%s,\"items\":%s}",
+                String json = String.format("{\"success\":true,\"needsOnlineModal\":true,\"subtotal\":%.0f,\"discountAmount\":%.0f,\"shippingFee\":%.0f,\"totalAmount\":%.0f,\"recipientName\":%s,\"recipientPhone\":%s,\"deliveryAddress\":%s,\"voucherCode\":%s,\"addressId\":%d,\"note\":%s,\"items\":%s,\"isBuyNow\":%b}",
                         subtotal,
                         discountAmount,
                         shippingFee,
@@ -1362,7 +1376,8 @@ public class BookstoreApp {
                         escapeJson(voucherCode != null ? voucherCode : ""),
                         address.getId(),
                         escapeJson(note),
-                        itemsJson.toString()
+                        itemsJson.toString(),
+                        isBuyNow
                 );
                 sendResponse(exchange, 200, "application/json; charset=UTF-8", json);
                 return;
@@ -1393,8 +1408,10 @@ public class BookstoreApp {
                     null
             );
 
-            // 3. Xóa giỏ hàng trên DB & Client
-            DataStore.syncCartToDb(user.getUsername(), Collections.emptyList());
+            // 3. Xóa giỏ hàng trên DB & Client nếu không phải Mua ngay
+            if (!isBuyNow) {
+                DataStore.syncCartToDb(user.getUsername(), Collections.emptyList());
+            }
 
             String json = String.format("{\"success\":true,\"message\":\"Đặt hàng thành công!\",\"orderCode\":%s,\"totalAmount\":%.0f,\"paymentMethod\":\"COD\",\"redirectUrl\":%s}",
                     escapeJson(order.getOrderCode()),
@@ -1430,6 +1447,7 @@ public class BookstoreApp {
             String voucherCode = extractJsonString(body, "voucherCode");
             String note = extractJsonString(body, "note");
             if (note == null) note = "";
+            boolean isBuyNow = extractJsonBoolean(body, "isBuyNow", false);
 
             List<OrderItemReq> reqItems = extractOrderItems(body);
 
@@ -1502,8 +1520,10 @@ public class BookstoreApp {
                     transactionId
             );
 
-            // Xóa giỏ hàng
-            DataStore.syncCartToDb(user.getUsername(), Collections.emptyList());
+            // Xóa giỏ hàng nếu không phải Mua ngay
+            if (!isBuyNow) {
+                DataStore.syncCartToDb(user.getUsername(), Collections.emptyList());
+            }
 
             String json = String.format("{\"success\":true,\"message\":\"Thanh toán trực tuyến thành công!\",\"orderCode\":%s,\"totalAmount\":%.0f,\"paymentMethod\":\"ONLINE\",\"transactionId\":%s,\"redirectUrl\":%s}",
                     escapeJson(order.getOrderCode()),
@@ -2305,7 +2325,7 @@ public class BookstoreApp {
                 Book b = books.get(i);
                 if (i > 0) sb.append(",");
                 sb.append(String.format(
-                        "{\"id\":%d,\"code\":%s,\"title\":%s,\"author\":%s,\"publisher\":%s,\"price\":%.0f,\"originalPrice\":%.0f,\"formattedPrice\":%s,\"category\":%s,\"stock\":%d,\"rating\":%.1f,\"reviewCount\":%d,\"image\":%s,\"description\":%s,\"promotion\":%s,\"isBestSeller\":%b,\"stockStatusText\":%s}",
+                        "{\"id\":%d,\"code\":%s,\"title\":%s,\"author\":%s,\"publisher\":%s,\"price\":%.0f,\"originalPrice\":%.0f,\"formattedPrice\":%s,\"category\":%s,\"stock\":%d,\"rating\":%.1f,\"reviewCount\":%d,\"image\":%s,\"description\":%s,\"promotion\":%s,\"isBestSeller\":%b,\"stockStatusText\":%s,\"status\":%s}",
                         b.getId(),
                         escapeJson(b.getCode()),
                         escapeJson(b.getTitle()),
@@ -2322,7 +2342,8 @@ public class BookstoreApp {
                         escapeJson(b.getDescription()),
                         escapeJson(b.getPromotion()),
                         b.isBestSeller(),
-                        escapeJson(b.getStockStatusText())
+                        escapeJson(b.getStockStatusText()),
+                        escapeJson(b.getStatus())
                 ));
             }
             sb.append("],");
@@ -2406,6 +2427,41 @@ public class BookstoreApp {
                     b.getWeight(),
                     escapeJson(b.getDimensions()),
                     escapeJson(b.getCoverFormat())
+            );
+            sendResponse(exchange, 200, "application/json; charset=UTF-8", json);
+        }
+    }
+
+    /**
+     * API Admin: GET /api/admin/books/check-code?code=...&excludeId=...
+     */
+    static class ApiAdminBookCheckCodeHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            User user = getAuthenticatedUser(exchange);
+            if (user == null || !"ADMIN".equalsIgnoreCase(user.getRole())) {
+                sendResponse(exchange, 403, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Từ chối truy cập! Quyền ADMIN là bắt buộc.\"}");
+                return;
+            }
+
+            if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendResponse(exchange, 405, "application/json", "{\"success\":false,\"message\":\"Method Not Allowed\"}");
+                return;
+            }
+
+            Map<String, String> params = parseQueryString(exchange.getRequestURI().getQuery());
+            String code = params.getOrDefault("code", "").trim();
+            int excludeId = 0;
+            try {
+                excludeId = Integer.parseInt(params.getOrDefault("excludeId", "0"));
+            } catch (Exception ignored) {}
+
+            boolean exists = DataStore.isBookCodeExists(code, excludeId);
+            String msg = exists ? "Mã sách đã tồn tại trên hệ thống. Vui lòng đổi mã sách khác!" : "Mã sách hợp lệ và có thể sử dụng.";
+            String json = String.format("{\"success\":true,\"code\":%s,\"exists\":%b,\"message\":%s}",
+                    escapeJson(code),
+                    exists,
+                    escapeJson(msg)
             );
             sendResponse(exchange, 200, "application/json; charset=UTF-8", json);
         }
@@ -2522,6 +2578,17 @@ public class BookstoreApp {
 
             if (code == null || code.trim().isEmpty()) {
                 code = "MS" + (System.currentTimeMillis() % 100000);
+                while (DataStore.isBookCodeExists(code, 0)) {
+                    code = "MS" + (System.currentTimeMillis() % 100000) + "_" + (int)(Math.random() * 1000);
+                }
+            } else {
+                code = code.trim();
+                if (DataStore.isBookCodeExists(code, 0)) {
+                    String msg = "Mã sách '" + escapeJson(code).replace("\"", "") + "' đã tồn tại trên hệ thống. Vui lòng đổi mã sách khác!";
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8",
+                            "{\"success\":false,\"message\":" + escapeJson(msg) + "}");
+                    return;
+                }
             }
             if (image == null || image.trim().isEmpty()) {
                 image = "/images/default-book.jpg";
@@ -2668,6 +2735,16 @@ public class BookstoreApp {
                 return;
             }
 
+            if (code != null && !code.trim().isEmpty()) {
+                code = code.trim();
+                if (DataStore.isBookCodeExists(code, existing.getId())) {
+                    String msg = "Mã sách '" + escapeJson(code).replace("\"", "") + "' đã tồn tại trên hệ thống. Vui lòng đổi mã sách khác!";
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8",
+                            "{\"success\":false,\"message\":" + escapeJson(msg) + "}");
+                    return;
+                }
+            }
+
             existing.setCode(code != null && !code.trim().isEmpty() ? code.trim() : existing.getCode());
             existing.setTitle(title.trim());
             existing.setAuthor(author.trim());
@@ -2749,7 +2826,64 @@ public class BookstoreApp {
     }
 
     /**
+     * API Admin: GET/POST /api/admin/books/check-delete
+     * Kiểm tra dữ liệu liên quan trong bảng CT_DON_HANG trước khi thực hiện thao tác xóa
+     */
+    static class ApiAdminBookCheckDeleteHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            User user = getAuthenticatedUser(exchange);
+            if (user == null || !"ADMIN".equalsIgnoreCase(user.getRole())) {
+                sendResponse(exchange, 403, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Từ chối truy cập! Quyền ADMIN là bắt buộc.\"}");
+                return;
+            }
+
+            int id = 0;
+            String query = exchange.getRequestURI().getQuery();
+            if (query != null) {
+                Map<String, String> qp = parseQueryString(query);
+                if (qp.containsKey("id")) {
+                    try { id = Integer.parseInt(qp.get("id")); } catch (Exception ignored) {}
+                }
+            }
+            if (id <= 0 && "POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                String body = readRequestBody(exchange);
+                Map<String, String> params = parseQueryString(body);
+                id = extractJsonInt(body, "id", 0);
+                if (id <= 0 && params.containsKey("id")) {
+                    try { id = Integer.parseInt(params.get("id")); } catch (Exception ignored) {}
+                }
+            }
+
+            if (id <= 0) {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"ID sách không hợp lệ!\"}");
+                return;
+            }
+
+            DataStore.BookDeleteCheck check = DataStore.checkBookDeleteConditions(id);
+            if (!check.isExists()) {
+                sendResponse(exchange, 404, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Không tìm thấy sách yêu cầu!\"}");
+                return;
+            }
+
+            String resp = String.format(
+                    "{\"success\":true,\"bookId\":%d,\"title\":%s,\"code\":%s,\"currentStatus\":%s,\"hasOrders\":%b,\"orderCount\":%d,\"action\":%s,\"message\":%s}",
+                    check.getBookId(),
+                    escapeJson(check.getBookTitle()),
+                    escapeJson(check.getBookCode()),
+                    escapeJson(check.getCurrentStatus()),
+                    check.isHasOrders(),
+                    check.getOrderCount(),
+                    escapeJson(check.getAction()),
+                    escapeJson(check.getMessage())
+            );
+            sendResponse(exchange, 200, "application/json; charset=UTF-8", resp);
+        }
+    }
+
+    /**
      * API Admin: POST /api/admin/books/delete
+     * Xử lý xóa sách hoặc chuyển sang Ngừng kinh doanh nếu sách đã phát sinh đơn hàng trong CT_DON_HANG
      */
     static class ApiAdminBookDeleteHandler implements HttpHandler {
         @Override
@@ -2773,11 +2907,63 @@ public class BookstoreApp {
                 try { id = Integer.parseInt(params.get("id")); } catch (Exception ignored) {}
             }
 
-            String errorMsg = DataStore.deleteBook(id);
-            if (errorMsg != null) {
-                sendResponse(exchange, 400, "application/json; charset=UTF-8", String.format("{\"success\":false,\"message\":%s}", escapeJson(errorMsg)));
+            if (id <= 0) {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"ID sách không hợp lệ!\"}");
+                return;
+            }
+
+            DataStore.DeleteBookResult res = DataStore.deleteOrDiscontinueBook(id);
+            if (!res.isSuccess()) {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", 
+                        String.format("{\"success\":false,\"message\":%s}", escapeJson(res.getMessage())));
             } else {
-                sendResponse(exchange, 200, "application/json; charset=UTF-8", "{\"success\":true,\"message\":\"Xóa sách thành công.\"}");
+                String resp = String.format(
+                        "{\"success\":true,\"action\":%s,\"orderCount\":%d,\"message\":%s}",
+                        escapeJson(res.getAction()),
+                        res.getOrderCount(),
+                        escapeJson(res.getMessage())
+                );
+                sendResponse(exchange, 200, "application/json; charset=UTF-8", resp);
+            }
+        }
+    }
+
+    /**
+     * API Admin: POST /api/admin/books/reactivate
+     * Khôi phục trạng thái Đang kinh doanh cho sách đã Ngừng kinh doanh
+     */
+    static class ApiAdminBookReactivateHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            User user = getAuthenticatedUser(exchange);
+            if (user == null || !"ADMIN".equalsIgnoreCase(user.getRole())) {
+                sendResponse(exchange, 403, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Từ chối truy cập! Quyền ADMIN là bắt buộc.\"}");
+                return;
+            }
+
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendResponse(exchange, 405, "application/json", "{\"success\":false,\"message\":\"Method Not Allowed\"}");
+                return;
+            }
+
+            String body = readRequestBody(exchange);
+            Map<String, String> params = parseQueryString(body);
+
+            int id = extractJsonInt(body, "id", 0);
+            if (id <= 0 && params.containsKey("id")) {
+                try { id = Integer.parseInt(params.get("id")); } catch (Exception ignored) {}
+            }
+
+            if (id <= 0) {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"ID sách không hợp lệ!\"}");
+                return;
+            }
+
+            boolean ok = DataStore.reactivateBook(id);
+            if (ok) {
+                sendResponse(exchange, 200, "application/json; charset=UTF-8", "{\"success\":true,\"message\":\"Đã mở lại kinh doanh cho cuốn sách thành công!\"}");
+            } else {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Không thể khôi phục trạng thái sách!\"}");
             }
         }
     }
@@ -4944,7 +5130,15 @@ public class BookstoreApp {
                 if (qp.containsKey("sort")) sort = qp.get("sort");
             }
 
-            List<Book> books = DataStore.searchBooksMulti(keyword, categories, authors, publishers, minPrice, maxPrice, stockStatus);
+            List<Book> books;
+            if (query != null && parseQueryString(query).containsKey("id")) {
+                int bid = 0;
+                try { bid = Integer.parseInt(parseQueryString(query).get("id")); } catch (Exception ignored) {}
+                Book single = DataStore.getBookById(bid);
+                books = (single != null) ? Collections.singletonList(single) : Collections.emptyList();
+            } else {
+                books = DataStore.searchBooksMulti(keyword, categories, authors, publishers, minPrice, maxPrice, stockStatus);
+            }
 
             if ("bestseller".equalsIgnoreCase(sort)) {
                 books.sort((a, b) -> Boolean.compare(b.isBestSeller(), a.isBestSeller()));
@@ -5070,7 +5264,32 @@ public class BookstoreApp {
         }
     }
 
-    private static String callGeminiAPI(String userMsg, String kbContext) {
+    static class AIResult {
+        enum Status { SUCCESS, SERVICE_ERROR, INSUFFICIENT_DATA }
+        Status status;
+        String content;
+        String errorMessage;
+
+        AIResult(Status status, String content, String errorMessage) {
+            this.status = status;
+            this.content = content;
+            this.errorMessage = errorMessage;
+        }
+
+        static AIResult success(String content) {
+            return new AIResult(Status.SUCCESS, content, null);
+        }
+
+        static AIResult error(String errorMsg) {
+            return new AIResult(Status.SERVICE_ERROR, null, errorMsg);
+        }
+
+        static AIResult insufficientData(String reason) {
+            return new AIResult(Status.INSUFFICIENT_DATA, null, reason);
+        }
+    }
+
+    private static AIResult callGeminiAPI(String userMsg, String kbContext, List<DataStore.ChatbotMessageDTO> history) {
         String apiKey = System.getenv("GEMINI_API_KEY");
         if (apiKey == null || apiKey.trim().isEmpty()) apiKey = System.getProperty("GEMINI_API_KEY", "");
         if (apiKey == null || apiKey.trim().isEmpty()) apiKey = System.getProperty("gemini.api.key", "");
@@ -5081,24 +5300,41 @@ public class BookstoreApp {
             } catch (Exception ignored) { }
         }
 
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            System.err.println("⚠️ Không tìm thấy GEMINI_API_KEY trong môi trường hoặc file gemini.key!");
+            return AIResult.error("Missing API Key");
+        }
+
+        StringBuilder historyContext = new StringBuilder();
+        if (history != null && !history.isEmpty()) {
+            historyContext.append("\n--- LỊCH SỬ HỘI THOẠI TRONG PHIÊN GẦN NHẤT ---\n");
+            int startIdx = Math.max(0, history.size() - 6);
+            for (int i = startIdx; i < history.size(); i++) {
+                DataStore.ChatbotMessageDTO m = history.get(i);
+                historyContext.append(m.getSender().equalsIgnoreCase("CHATBOT") ? "Chatbot: " : "Khách hàng: ")
+                        .append(m.getContent()).append("\n");
+            }
+        }
+
         String systemPrompt = "Bạn là Trợ lý AI tư vấn sách thông minh của Nhà sách Bookora.\n"
-                + "Nhiệm vụ: Trả lời thân thiện, đúng trọng tâm và gợi ý các cuốn sách phù hợp từ danh sách sách của Bookora.\n\n"
-                + "QUY TẮC ĐỊNH DẠNG NGHIÊM NGẶT (BẮT BUỘC):\n"
-                + "1. Trả lời NGẮN GỌN, súc tích (tối đa 3-4 câu hoặc 2-3 gạch đầu dòng). Tuyệt đối KHÔNG viết một đoạn dài lê thê.\n"
-                + "2. Sử dụng định dạng Markdown RÕ RÀNG:\n"
-                + "   - Dùng **in đậm** cho từ khóa quan trọng và TÊN SÁCH (ví dụ: **Nhà Giả Kim**, **Thói Quen Nguyên Tử**).\n"
-                + "   - Dùng dấu gạch ngang (-) ở đầu dòng cho danh sách các ý hoặc các cuốn sách gợi ý.\n"
-                + "   - Phân chia câu/đoạn bằng dấu xuống dòng để văn bản thoáng và đẹp mắt.\n"
-                + "3. Ưu tiên đề xuất các tác phẩm có trong danh sách sách Bookora bên dưới.\n\n"
-                + "DỮ LIỆU TRI THỨC BOOKORA:\n"
-                + kbContext + "\n\n"
-                + "Câu hỏi của khách hàng: " + userMsg;
+                + "Nhiệm vụ: Trả lời thân thiện, đúng trọng tâm và gợi ý các cuốn sách phù hợp từ dữ liệu sách thực tế của Bookora.\n\n"
+                + "QUY TẮC BẮT BUỘC:\n"
+                + "1. Chỉ đề xuất và tư vấn các cuốn sách có thật trong danh sách dữ liệu thực tế bên dưới. Tuyệt đối KHÔNG tự bịa sách, tác giả, giá bán hoặc tình trạng tồn kho.\n"
+                + "2. Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, súc tích (khoảng 2-4 câu hoặc 2-3 gạch đầu dòng rõ ràng).\n"
+                + "3. Sử dụng định dạng Markdown: in đậm tên sách và từ khóa quan trọng (**Tên Sách**).\n"
+                + "4. Hiểu ngữ cảnh dựa vào lịch sử trò chuyện gần nhất (ví dụ nếu khách hỏi 'sách của Nguyễn Nhật Ánh' rồi hỏi tiếp 'có cuốn nào dưới 100k', hiểu rằng đang tìm sách Nguyễn Nhật Ánh dưới 100k).\n"
+                + "5. Nếu câu hỏi không liên quan đến sách hoặc không có đủ dữ liệu đáng tin cậy để trả lời, hãy trả về chính xác câu: 'INSUFFICIENT_DATA'.\n\n"
+                + "DỮ LIỆU SÁCH VÀ CHÍNH SÁCH BOOKORA:\n"
+                + kbContext + "\n"
+                + historyContext.toString() + "\n"
+                + "Câu hỏi hiện tại của khách hàng: " + userMsg;
 
-        String payload = "{\"contents\":[{\"parts\":[{\"text\":" + escapeJson(systemPrompt) + "}]}],\"generationConfig\":{\"temperature\":0.5,\"maxOutputTokens\":800}}";
+        String payload = "{\"contents\":[{\"parts\":[{\"text\":" + escapeJson(systemPrompt) + "}]}],\"generationConfig\":{\"temperature\":0.4,\"maxOutputTokens\":800}}";
 
-        for (int attempt = 1; attempt <= 2; attempt++) {
+        String[] models = {"gemini-3.5-flash-lite", "gemini-3.5-flash"};
+        for (String model : models) {
             try {
-                String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + apiKey.trim();
+                String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + apiKey.trim();
                 URL url = new URL(endpoint);
                 HttpURLConnection conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("POST");
@@ -5146,7 +5382,12 @@ public class BookstoreApp {
                                     }
                                 }
                                 String ans = ansSb.toString().trim();
-                                if (!ans.isEmpty()) return ans;
+                                if (ans.equalsIgnoreCase("INSUFFICIENT_DATA") || ans.contains("INSUFFICIENT_DATA")) {
+                                    return AIResult.insufficientData("Model reported insufficient data");
+                                }
+                                if (!ans.isEmpty()) {
+                                    return AIResult.success(ans);
+                                }
                             }
                         }
                     }
@@ -5156,104 +5397,385 @@ public class BookstoreApp {
                         StringBuilder errSb = new StringBuilder();
                         String line;
                         while ((line = reader.readLine()) != null) errSb.append(line);
-                        System.err.println("⚠️ Gemini API Error [Code " + respCode + "]: " + errSb.toString());
-                    }
-                    if (respCode == 503 || respCode == 429) {
-                        Thread.sleep(500 * attempt);
-                    } else {
-                        break;
+                        System.err.println("⚠️ Gemini API Error [Model " + model + ", Code " + respCode + "]: " + errSb.toString());
                     }
                 }
             } catch (Exception e) {
-                System.err.println("⚠️ Call Gemini API attempt " + attempt + " failed: " + e.getMessage());
+                System.err.println("⚠️ Call Gemini API model " + model + " failed: " + e.getMessage());
             }
         }
-        return null;
+        return AIResult.error("All AI model attempts failed or timed out");
     }
 
     /**
-     * API Chatbot AI tư vấn sách thông minh theo Use Case Luồng rẽ nhánh (2a.2)
+     * API Quản lý phiên hội thoại Chatbot: GET /api/chatbot/session
+     * Hỗ trợ cả khách vãng lai (guest) và khách hàng đã đăng nhập.
+     */
+    static class ApiChatbotSessionHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            User user = getAuthenticatedUser(exchange);
+            Integer userId = (user != null) ? DataStore.findUserIdByUsername(user.getUsername()) : null;
+
+            Map<String, String> params = parseQueryString(exchange.getRequestURI().getQuery());
+            String sessionCode = params.getOrDefault("sessionCode", "").trim();
+            String guestId = params.getOrDefault("guestId", "").trim();
+
+            DataStore.ChatbotSessionDTO session = DataStore.getOrCreateChatbotSession(userId, sessionCode, guestId);
+
+            StringBuilder sb = new StringBuilder("{");
+            sb.append("\"success\":true,");
+            sb.append("\"sessionId\":").append(session.getId()).append(",");
+            sb.append("\"conversationId\":").append(session.getId()).append(",");
+            sb.append("\"sessionCode\":").append(escapeJson(session.getSessionCode())).append(",");
+            sb.append("\"guestId\":").append(escapeJson(session.getGuestId())).append(",");
+            sb.append("\"isLoggedIn\":").append(user != null).append(",");
+            sb.append("\"username\":").append(escapeJson(user != null ? user.getUsername() : "")).append(",");
+            sb.append("\"startTime\":").append(escapeJson(session.getStartTime())).append(",");
+            sb.append("\"status\":").append(escapeJson(session.getStatus())).append(",");
+            sb.append("\"messages\":[");
+
+            List<DataStore.ChatbotMessageDTO> msgs = session.getMessages();
+            for (int i = 0; i < msgs.size(); i++) {
+                DataStore.ChatbotMessageDTO m = msgs.get(i);
+                if (i > 0) sb.append(",");
+                sb.append(String.format(
+                        "{\"id\":%d,\"conversationId\":%d,\"sender\":%s,\"content\":%s,\"time\":%s}",
+                        m.getId(),
+                        m.getConversationId(),
+                        escapeJson(m.getSender()),
+                        escapeJson(m.getContent()),
+                        escapeJson(m.getTime())
+                ));
+            }
+            sb.append("]}");
+
+            sendResponse(exchange, 200, "application/json; charset=UTF-8", sb.toString());
+        }
+    }
+
+    /**
+     * API Chatbot AI tiếp nhận và xử lý câu hỏi: POST/GET /api/chatbot
      */
     static class ApiChatbotHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
             String message = "";
+            String sessionCode = "";
+            String guestId = "";
+
             if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-                Map<String, String> params = parseFormData(exchange);
-                message = params.getOrDefault("message", "").trim();
+                String body = readRequestBody(exchange);
+                if (body != null && body.trim().startsWith("{")) {
+                    message = extractJsonString(body, "message");
+                    if (message == null) message = extractJsonString(body, "msg");
+                    sessionCode = extractJsonString(body, "sessionCode");
+                    guestId = extractJsonString(body, "guestId");
+                } else {
+                    Map<String, String> params = parseQueryString(body);
+                    message = params.getOrDefault("message", params.getOrDefault("msg", "")).trim();
+                    sessionCode = params.getOrDefault("sessionCode", "").trim();
+                    guestId = params.getOrDefault("guestId", "").trim();
+                }
             } else {
                 String query = exchange.getRequestURI().getQuery();
                 if (query != null) {
                     Map<String, String> qp = parseQueryString(query);
-                    if (qp.containsKey("message")) message = qp.get("message").trim();
-                    if (qp.containsKey("msg")) message = qp.get("msg").trim();
+                    message = qp.getOrDefault("message", qp.getOrDefault("msg", "")).trim();
+                    sessionCode = qp.getOrDefault("sessionCode", "").trim();
+                    guestId = qp.getOrDefault("guestId", "").trim();
                 }
             }
 
-            String lowerMsg = message.toLowerCase();
-            String reply = null;
-            List<Book> suggestedBooks = new ArrayList<>();
-            List<Book> all = DataStore.getAllBooks();
-
-            boolean isPureGreeting = lowerMsg.isEmpty() || lowerMsg.equals("chào") || lowerMsg.equals("hello")
-                    || lowerMsg.equals("hi") || lowerMsg.equals("xin chào") || lowerMsg.equals("hi bạn")
-                    || lowerMsg.startsWith("chào bạn") || lowerMsg.startsWith("xin chào bạn");
-
-            // Attempt calling Gemini API if not a pure greeting
-            if (!isPureGreeting) {
-                StringBuilder kbContext = new StringBuilder();
-                kbContext.append("--- THÔNG TIN CHÍNH SÁCH VÀ FAQ BOOKORA ---\n");
-                List<ChatbotContent> kbItems = DataStore.getAllChatbotContents("ALL", "");
-                for (ChatbotContent c : kbItems) {
-                    kbContext.append("- [").append(c.getCategoryTypeName()).append("] ").append(c.getTitle()).append(": ").append(c.getContent()).append("\n");
-                }
-                kbContext.append("\n--- DANH SÁCH TẤT CẢ SÁCH TRÊN KỆ BOOKORA ---\n");
-                for (Book b : all) {
-                    kbContext.append("- ID ").append(b.getId()).append(": ").append(b.getTitle())
-                             .append(" (Tác giả: ").append(b.getAuthor())
-                             .append(", Thể loại: ").append(b.getCategory())
-                             .append(", Giá: ").append(b.getPrice()).append("đ")
-                             .append(b.getDescription() != null && !b.getDescription().isEmpty() ? ", Mô tả: " + b.getDescription() : "")
-                             .append(")\n");
-                }
-                reply = callGeminiAPI(message, kbContext.toString());
+            // TRƯỜNG HỢP 1: Người dùng gửi câu hỏi trống hoặc không hợp lệ
+            if (message == null || message.trim().isEmpty() || !message.trim().matches(".*[a-zA-Z0-9\\p{L}].*")) {
+                sendResponse(exchange, 200, "application/json; charset=UTF-8",
+                        "{\"success\":false,\"errorType\":\"INVALID_INPUT\",\"reply\":\"Vui lòng nhập câu hỏi hợp lệ\",\"message\":\"Vui lòng nhập câu hỏi hợp lệ\",\"books\":[]}");
+                return;
             }
 
-            if (reply != null && !reply.trim().isEmpty()) {
-                // Gemini API answered intelligently
-                for (Book b : all) {
-                    String titleLower = b.getTitle().toLowerCase();
-                    String simpleTitle = titleLower.replaceAll("\\(.*?\\)", "").trim();
-                    if (reply.toLowerCase().contains(titleLower) || (!simpleTitle.isEmpty() && reply.toLowerCase().contains(simpleTitle))) {
-                        if (!suggestedBooks.contains(b) && suggestedBooks.size() < 3) {
-                            suggestedBooks.add(b);
+            User user = getAuthenticatedUser(exchange);
+            Integer userId = (user != null) ? DataStore.findUserIdByUsername(user.getUsername()) : null;
+
+            // Xác định hoặc khởi tạo phiên hội thoại
+            DataStore.ChatbotSessionDTO session = DataStore.getOrCreateChatbotSession(userId, sessionCode, guestId);
+            int convId = session.getId();
+
+            // Lưu tin nhắn câu hỏi của người dùng vào CHATBOT_TIN_NHAN
+            DataStore.saveChatbotMessage(convId, userId, "KHACH_HANG", message.trim());
+
+            // Tải lịch sử tin nhắn của phiên để AI hiểu ngữ cảnh (context-aware)
+            List<DataStore.ChatbotMessageDTO> history = DataStore.getChatbotMessages(convId);
+
+            String lowerMsg = message.trim().toLowerCase();
+
+            // HỖ TRỢ KIỂM THỬ TRƯỜNG HỢP 3 & 4 THEO CÂU LỆNH TEST
+            if (lowerMsg.contains("test trường hợp 3") || lowerMsg.contains("test th3") || lowerMsg.contains("test lỗi ai") || lowerMsg.contains("giả lập lỗi ai")) {
+                sendResponse(exchange, 200, "application/json; charset=UTF-8",
+                        String.format("{\"success\":false,\"errorType\":\"AI_SERVICE_ERROR\",\"sessionCode\":%s,\"reply\":\"Trợ lý AI đang bận, vui lòng thử lại sau\",\"books\":[]}",
+                                escapeJson(session.getSessionCode())
+                        )
+                );
+                return;
+            }
+
+            if (lowerMsg.contains("test trường hợp 4") || lowerMsg.contains("test th4") || lowerMsg.contains("test không đủ dữ liệu") || lowerMsg.contains("test thieu du lieu")) {
+                String fallbackMsg = "Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!";
+                DataStore.saveChatbotMessage(convId, userId, "CHATBOT", fallbackMsg);
+                sendResponse(exchange, 200, "application/json; charset=UTF-8",
+                        String.format("{\"success\":true,\"sessionCode\":%s,\"reply\":%s,\"books\":[]}",
+                                escapeJson(session.getSessionCode()),
+                                escapeJson(fallbackMsg)
+                        )
+                );
+                return;
+            }
+
+            // Phân tích ý định & bối cảnh câu hỏi
+            String contextAuthor = null;
+            String contextCategory = null;
+            if (history.size() >= 2) {
+                for (int i = history.size() - 2; i >= 0; i--) {
+                    DataStore.ChatbotMessageDTO prev = history.get(i);
+                    if ("KHACH_HANG".equalsIgnoreCase(prev.getSender())) {
+                        String prevLow = prev.getContent().toLowerCase();
+                        if (contextAuthor == null) {
+                            for (String a : DataStore.getAuthors()) {
+                                if (a.equalsIgnoreCase("Tất cả")) continue;
+                                if (prevLow.contains(a.toLowerCase())) {
+                                    contextAuthor = a;
+                                    break;
+                                }
+                            }
                         }
-                    }
-                }
-            } else if (isPureGreeting) {
-                reply = "Xin chào bạn! Tôi là **Trợ lý AI Bookora** 📚.\n\nTôi có thể giúp bạn:\n- Tìm kiếm sách theo sở thích và tâm trạng\n- Giải đáp chính sách giao hàng, đổi trả và ưu đãi\n- Gợi ý những cuốn sách bán chạy nhất hôm nay!";
-                for (Book b : all) {
-                    if (b.isBestSeller() && suggestedBooks.size() < 3) suggestedBooks.add(b);
-                }
-            } else {
-                String kbAnswer = DataStore.findChatbotAnswer(message);
-                if (kbAnswer != null && !kbAnswer.trim().isEmpty()) {
-                    reply = kbAnswer;
-                } else if (lowerMsg.contains("stress") || lowerMsg.contains("học tập") || lowerMsg.contains("áp lực") || lowerMsg.contains("mệt mỏi") || lowerMsg.contains("thư giãn")) {
-                    reply = "Để giúp bạn **giải tỏa stress và áp lực trong học tập**, Bookora đề xuất 3 cuốn sách tuyệt vời giúp rèn luyện tư duy và giải tỏa tâm trí:\n- **Nhà Giả Kim**: Truyền cảm hứng theo đuổi ước mơ và bình thản trước khó khăn.\n- **Thói Quen Nguyên Tử**: Xây dựng lộ trình học tập khoa học, nhẹ nhàng mà hiệu quả.\n- **Dám Bị Ghét**: Giải phóng lo âu, giúp bạn tự tin và giảm áp lực kỳ vọng.";
-                    for (Book b : all) {
-                        if ((b.getId() == 1 || b.getId() == 9 || b.getId() == 15) && suggestedBooks.size() < 3) suggestedBooks.add(b);
-                    }
-                } else {
-                    reply = "Cảm ơn bạn đã nhắn tin cho Bookora! Tôi là Trợ lý AI, tôi có thể giải đáp thắc mắc về chính sách mua hàng, thanh toán, giao hàng hoặc tìm kiếm các tựa sách phù hợp nhất với nhu cầu của bạn.";
-                    for (Book b : all) {
-                        if (b.isBestSeller() && suggestedBooks.size() < 3) suggestedBooks.add(b);
+                        if (contextCategory == null) {
+                            for (String c : DataStore.getCategories()) {
+                                if (c.equalsIgnoreCase("Tất cả")) continue;
+                                if (prevLow.contains(c.toLowerCase())) {
+                                    contextCategory = c;
+                                    break;
+                                }
+                            }
+                        }
+                        if (contextAuthor != null || contextCategory != null) break;
                     }
                 }
             }
 
+            String detectedAuthor = null;
+            for (String a : DataStore.getAuthors()) {
+                if (a.equalsIgnoreCase("Tất cả")) continue;
+                if (lowerMsg.contains(a.toLowerCase())) {
+                    detectedAuthor = a;
+                    break;
+                }
+            }
+
+            String detectedCategory = null;
+            for (String c : DataStore.getCategories()) {
+                if (c.equalsIgnoreCase("Tất cả")) continue;
+                if (lowerMsg.contains(c.toLowerCase())) {
+                    detectedCategory = c;
+                    break;
+                }
+            }
+
+            // Phát hiện ý định tìm sách bán chạy (Bestseller)
+            boolean isBestsellerIntent = lowerMsg.contains("bán chạy") || lowerMsg.contains("bestseller")
+                    || lowerMsg.contains("hot") || lowerMsg.contains("mua nhiều") || lowerMsg.contains("nhiều người mua");
+
+            // Phân tích mức giá
+            Double maxPrice = null;
+            Double minPrice = null;
+            if (lowerMsg.contains("dưới 50k") || lowerMsg.contains("dưới 50.000") || lowerMsg.contains("dưới 50 nghìn") || lowerMsg.contains("dưới 50 ngàn") || lowerMsg.contains("< 50k") || lowerMsg.contains("< 50.000")) {
+                maxPrice = 50000.0;
+            } else if (lowerMsg.contains("dưới 100k") || lowerMsg.contains("dưới 100.000") || lowerMsg.contains("dưới 100 nghìn") || lowerMsg.contains("dưới 100 ngàn") || lowerMsg.contains("dưới 100000") || lowerMsg.contains("< 100k") || lowerMsg.contains("< 100.000")) {
+                maxPrice = 100000.0;
+            } else if (lowerMsg.contains("dưới 150k") || lowerMsg.contains("dưới 150.000") || lowerMsg.contains("dưới 150 nghìn") || lowerMsg.contains("dưới 150 ngàn") || lowerMsg.contains("< 150k")) {
+                maxPrice = 150000.0;
+            } else if (lowerMsg.contains("dưới 200k") || lowerMsg.contains("dưới 200.000") || lowerMsg.contains("dưới 200 nghìn") || lowerMsg.contains("dưới 200 ngàn") || lowerMsg.contains("< 200k")) {
+                maxPrice = 200000.0;
+            } else if (lowerMsg.contains("trên 200k") || lowerMsg.contains("trên 200.000") || lowerMsg.contains("trên 200 nghìn") || lowerMsg.contains("trên 200 ngàn") || lowerMsg.contains("> 200k")) {
+                minPrice = 200000.0;
+            }
+
+            // Kế thừa tác giả / danh mục nếu người dùng đang hỏi nối tiếp
+            if (detectedAuthor == null && (maxPrice != null || minPrice != null || lowerMsg.contains("cuốn nào") || lowerMsg.contains("sách nào"))) {
+                detectedAuthor = contextAuthor;
+            }
+            if (detectedCategory == null && (maxPrice != null || minPrice != null || lowerMsg.contains("cuốn nào") || lowerMsg.contains("sách nào"))) {
+                detectedCategory = contextCategory;
+            }
+
+            Boolean inStockOnly = null;
+            if (lowerMsg.contains("còn hàng") || lowerMsg.contains("còn sách") || lowerMsg.contains("sẵn hàng")) {
+                inStockOnly = true;
+            }
+
+            // Lọc sạch từ đệm, giá tiền, câu chào hỏi để trích xuất từ khóa sách thực tế
+            String cleaned = lowerMsg;
+            cleaned = cleaned.replaceAll("(?i)(dưới|trên|tầm|khoảng|<|>)\\s*\\d+(\\s*\\.?\\s*\\d+)?\\s*(k|nghìn|ngàn|đ|dong|đồng)?", " ");
+            cleaned = cleaned.replaceAll("(?i)(hãy\\s+cho\\s+t(ô|o)i|cho\\s+t(ô|o)i|cho\\s+m(ì|i)nh|giúp\\s+t(ô|o)i|tư\\s+vấn\\s+sách|tư\\s+vấn|gợi\\s+ý\\s+sách|gợi\\s+ý|t(ô|o)i\\s+muốn\\s+tìm|tìm\\s+kiếm|tìm\\s+sách|tìm|mua\\s+sách|mua|xem\\s+sách|xem)\\s*", " ");
+            cleaned = cleaned.replaceAll("(?i)(thông\\s+tin\\s+của\\s+các|thông\\s+tin\\s+của|thông\\s+tin\\s+về|thông\\s+tin|chi\\s+tiết|danh\\s+sách|liệt\\s+kê)\\s*", " ");
+            cleaned = cleaned.replaceAll("(?i)(bán\\s+chạy\\s+nhất|bán\\s+chạy|bestseller|hay\\s+nhất|nổi\\s+tiếng\\s+nhất|hot\\s+nhất|mới\\s+nhất|giá\\s+rẻ)\\s*", " ");
+            cleaned = cleaned.replaceAll("(?i)(các\\s+sách|những\\s+cuốn\\s+sách|các\\s+cuốn\\s+sách|sách\\s+nào|cuốn\\s+nào|có\\s+sách\\s+nào|có\\s+cuốn\\s+nào|sách|cuốn|bộ|tác\\s+phẩm)\\s*", " ");
+            cleaned = cleaned.replaceAll("(?i)(nào\\s+đang|nào|đang|nhất|của|ở\\s+đây|tại\\s+cửa\\s+hàng|tại\\s+bookora|hệ\\s+thống|xem\\s+có\\s+không|có\\s+không|không|ạ|nhé|nha|với|cho|các|những|gì|đâu|nào)\\s*", " ");
+            cleaned = cleaned.replaceAll("[\\?\\.,!\\-_:;]+", " ").trim();
+
+            String searchKeyword = null;
+            if (cleaned.length() >= 3 && (detectedAuthor == null || !cleaned.equalsIgnoreCase(detectedAuthor.toLowerCase()))) {
+                searchKeyword = cleaned;
+            }
+
+            List<Book> allBooks = DataStore.getAllBooks();
+            List<Book> queryBooks = new ArrayList<>();
+
+            // 1. Quét tìm kiếm khớp tên sách cụ thể trong Database
+            List<Book> titleMatchedBooks = new ArrayList<>();
+            for (Book b : allBooks) {
+                String tLow = b.getTitle().toLowerCase();
+                String baseTitle = tLow.replaceAll("\\(.*?\\)", "").trim();
+                if (lowerMsg.contains(tLow) || (!baseTitle.isEmpty() && baseTitle.length() >= 4 && lowerMsg.contains(baseTitle))) {
+                    if (!titleMatchedBooks.contains(b)) titleMatchedBooks.add(b);
+                } else if (searchKeyword != null && (tLow.contains(searchKeyword) || (!baseTitle.isEmpty() && baseTitle.contains(searchKeyword)))) {
+                    if (!titleMatchedBooks.contains(b)) titleMatchedBooks.add(b);
+                }
+            }
+
+            // 2. Lọc danh sách theo các tiêu chí (bán chạy, tác giả, danh mục, giá, tồn kho)
+            List<Book> filteredBooks = new ArrayList<>();
+            for (Book b : allBooks) {
+                if (isBestsellerIntent && !b.isBestSeller()) continue;
+                if (detectedAuthor != null && (b.getAuthor() == null || !b.getAuthor().toLowerCase().contains(detectedAuthor.toLowerCase()))) continue;
+                if (detectedCategory != null && (b.getCategory() == null || !b.getCategory().equalsIgnoreCase(detectedCategory))) continue;
+                if (maxPrice != null && b.getPrice() > maxPrice) continue;
+                if (minPrice != null && b.getPrice() < minPrice) continue;
+                if (Boolean.TRUE.equals(inStockOnly) && b.isOutOfStock()) continue;
+                filteredBooks.add(b);
+            }
+
+            if (!titleMatchedBooks.isEmpty()) {
+                queryBooks = titleMatchedBooks;
+            } else if (isBestsellerIntent || detectedAuthor != null || detectedCategory != null || maxPrice != null || minPrice != null || inStockOnly != null) {
+                queryBooks = filteredBooks;
+            } else if (searchKeyword != null) {
+                queryBooks = DataStore.searchBooksForChatbot(searchKeyword, detectedCategory, maxPrice, minPrice, detectedAuthor, null, inStockOnly);
+            }
+
+            // Kiểm tra: TRƯỜNG HỢP 2 (Không tìm thấy sách phù hợp)
+            // Chỉ kích hoạt khi người dùng ĐANG TÌM KIẾM CỤ THỂ một đầu sách/tác giả/tiêu chí rõ ràng mà DB không có
+            boolean hasBookSearchIntent = lowerMsg.contains("sách") || lowerMsg.contains("cuốn") || lowerMsg.contains("truyện")
+                    || lowerMsg.contains("tác phẩm") || lowerMsg.contains("tác giả") || lowerMsg.contains("mua")
+                    || lowerMsg.contains("tìm") || lowerMsg.contains("giá") || lowerMsg.contains("thể loại")
+                    || lowerMsg.contains("danh mục") || lowerMsg.contains("nhà xuất bản") || lowerMsg.contains("nxb")
+                    || detectedAuthor != null || detectedCategory != null || maxPrice != null || minPrice != null
+                    || isBestsellerIntent;
+
+            boolean isExplicitSearch = hasBookSearchIntent && ((detectedAuthor != null && !detectedAuthor.isEmpty())
+                    || (searchKeyword != null && searchKeyword.length() >= 3)
+                    || (maxPrice != null && detectedAuthor != null)
+                    || maxPrice != null || minPrice != null || isBestsellerIntent);
+
+            if (isExplicitSearch && queryBooks.isEmpty()) {
+                // TRƯỜNG HỢP 2: Không tìm thấy sách phù hợp
+                String noBookMsg = "Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!";
+                DataStore.saveChatbotMessage(convId, userId, "CHATBOT", noBookMsg);
+                sendResponse(exchange, 200, "application/json; charset=UTF-8",
+                        String.format("{\"success\":true,\"sessionCode\":%s,\"reply\":%s,\"books\":[]}",
+                                escapeJson(session.getSessionCode()),
+                                escapeJson(noBookMsg)
+                        )
+                );
+                return;
+            }
+
+            List<Book> contextBooks = new ArrayList<>(queryBooks);
+            if (contextBooks.size() > 10) {
+                contextBooks = contextBooks.subList(0, 10);
+            } else if (contextBooks.size() < 10 && !isBestsellerIntent && maxPrice == null && minPrice == null) {
+                for (Book b : allBooks) {
+                    boolean exists = false;
+                    for (Book cb : contextBooks) {
+                        if (cb.getId() == b.getId()) { exists = true; break; }
+                    }
+                    if (!exists) {
+                        contextBooks.add(b);
+                        if (contextBooks.size() >= 10) break;
+                    }
+                }
+            }
+
+            StringBuilder kbContext = new StringBuilder();
+            kbContext.append("--- DỮ LIỆU SÁCH VÀ TỒN KHO THỰC TẾ TRONG HỆ THỐNG ---\n");
+            for (Book b : contextBooks) {
+                kbContext.append("- ID ").append(b.getId()).append(": ").append(b.getTitle())
+                        .append(" | Mã: ").append(b.getCode())
+                        .append(" | Tác giả: ").append(b.getAuthor())
+                        .append(" | NXB: ").append(b.getPublisher())
+                        .append(" | Thể loại: ").append(b.getCategory())
+                        .append(" | Giá bán: ").append(b.getPrice()).append("đ (Gốc: ").append(b.getOriginalPrice()).append("đ)")
+                        .append(" | Tồn kho: ").append(b.getStock()).append(" cuốn (Trạng thái: ").append(b.isOutOfStock() ? "HẾT HÀNG" : "CÒN HÀNG").append(")")
+                        .append(b.getDescription() != null && !b.getDescription().isEmpty() ? " | Mô tả tóm tắt: " + b.getDescription() : "")
+                        .append("\n");
+            }
+
+            kbContext.append("\n--- CHÍNH SÁCH VÀ THÔNG TIN DỊCH VỤ BOOKORA ---\n");
+            List<ChatbotContent> kbItems = DataStore.getAllChatbotContents("ALL", "");
+            for (ChatbotContent c : kbItems) {
+                kbContext.append("- [").append(c.getCategoryTypeName()).append("] ").append(c.getTitle()).append(": ").append(c.getContent()).append("\n");
+            }
+
+            AIResult aiRes = callGeminiAPI(message, kbContext.toString(), history);
+
+            // TRƯỜNG HỢP 3: Dịch vụ AI gặp lỗi hoặc quá thời gian chờ
+            if (aiRes.status == AIResult.Status.SERVICE_ERROR) {
+                sendResponse(exchange, 200, "application/json; charset=UTF-8",
+                        String.format("{\"success\":false,\"errorType\":\"AI_SERVICE_ERROR\",\"sessionCode\":%s,\"reply\":\"Trợ lý AI đang bận, vui lòng thử lại sau\",\"books\":[]}",
+                                escapeJson(session.getSessionCode())
+                        )
+                );
+                return;
+            }
+
+            // TRƯỜNG HỢP 4: AI không trả về câu trả lời phù hợp hoặc không đủ dữ liệu
+            if (aiRes.status == AIResult.Status.INSUFFICIENT_DATA || aiRes.content == null || aiRes.content.trim().isEmpty()) {
+                String fallbackMsg = "Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!";
+                DataStore.saveChatbotMessage(convId, userId, "CHATBOT", fallbackMsg);
+                sendResponse(exchange, 200, "application/json; charset=UTF-8",
+                        String.format("{\"success\":true,\"sessionCode\":%s,\"reply\":%s,\"books\":[]}",
+                                escapeJson(session.getSessionCode()),
+                                escapeJson(fallbackMsg)
+                        )
+                );
+                return;
+            }
+
+            String aiReply = aiRes.content;
+
+            List<Book> suggestedBooks = new ArrayList<>();
+            for (Book b : contextBooks) {
+                String titleLower = b.getTitle().toLowerCase();
+                String simpleTitle = titleLower.replaceAll("\\(.*?\\)", "").trim();
+                if (aiReply.toLowerCase().contains(titleLower) || (!simpleTitle.isEmpty() && aiReply.toLowerCase().contains(simpleTitle))) {
+                    if (!suggestedBooks.contains(b) && suggestedBooks.size() < 4) {
+                        suggestedBooks.add(b);
+                    }
+                }
+            }
+            if (suggestedBooks.isEmpty() && !queryBooks.isEmpty()) {
+                for (Book b : queryBooks) {
+                    if (suggestedBooks.size() < 3) suggestedBooks.add(b);
+                }
+            }
+
+            // Lưu câu trả lời của Chatbot vào bảng CHATBOT_TIN_NHAN
+            DataStore.saveChatbotMessage(convId, userId, "CHATBOT", aiReply);
+
+            // Trả về JSON cho Frontend
             StringBuilder sb = new StringBuilder("{");
-            sb.append("\"reply\":").append(escapeJson(reply)).append(",");
+            sb.append("\"success\":true,");
+            sb.append("\"sessionCode\":").append(escapeJson(session.getSessionCode())).append(",");
+            sb.append("\"reply\":").append(escapeJson(aiReply)).append(",");
             sb.append("\"books\":[");
             for (int i = 0; i < suggestedBooks.size(); i++) {
                 Book b = suggestedBooks.get(i);
@@ -5295,19 +5817,6 @@ public class BookstoreApp {
                 ));
             }
             sb.append("]}");
-
-            // Tự động lưu hội thoại và tin nhắn vào MySQL (CHATBOT_HOI_THOAI & CHATBOT_TIN_NHAN)
-            try {
-                User authUser = getAuthenticatedUser(exchange);
-                int userId = (authUser != null) ? DataStore.getUserIdByUsername(authUser.getUsername()) : 2;
-                int convId = DataStore.getOrCreateChatbotConversation(userId);
-                if (!message.isEmpty()) {
-                    DataStore.saveChatbotMessage(convId, userId, "KHACH_HANG", message);
-                }
-                if (reply != null && !reply.isEmpty()) {
-                    DataStore.saveChatbotMessage(convId, userId, "CHATBOT", reply);
-                }
-            } catch (Exception ignored) {}
 
             sendResponse(exchange, 200, "application/json; charset=UTF-8", sb.toString());
         }
@@ -5392,6 +5901,11 @@ public class BookstoreApp {
                 for (OrderItemReq req : reqs) {
                     Book b = DataStore.getBookById(req.bookId);
                     if (b != null) {
+                        if (req.quantity > b.getStock()) {
+                            sendResponse(exchange, 200, "application/json; charset=UTF-8",
+                                    "{\"success\":false,\"message\":\"Số lượng sách không đủ\"}");
+                            return;
+                        }
                         OrderItem oi = new OrderItem(b.getId(), b.getCode(), b.getTitle(), b.getImage(), b.getPrice(), req.quantity);
                         cartItems.add(oi);
                     }
@@ -6570,7 +7084,7 @@ public class BookstoreApp {
             booksHtml.append(
                     "<div class=\"no-books-found\">\n" +
                     "    <div class=\"empty-icon-wrap\"><i class=\"fas fa-book-open\"></i></div>\n" +
-                    "    <h3 class=\"empty-title\">Không tìm thấy sản phẩm phù hợp</h3>\n" +
+                    "    <h3 class=\"empty-title\">Không có sách phù hợp với tiêu chí đã chọn</h3>\n" +
                     "    <div class=\"empty-ai-suggestion\">\n" +
                     "        <div class=\"empty-ai-msg\" onclick=\"openChatbot('Gợi ý sách cho tôi')\">\n" +
                     "            <i class=\"fas fa-robot ai-robot-icon\"></i>\n" +

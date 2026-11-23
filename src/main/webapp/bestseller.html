@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -1176,7 +1176,7 @@
     <div class="toast-container" id="toastContainer"></div>
 
     <!-- Scripts dùng chung -->
-    <script src="/js/app.js?v=20261119_keyboard_qty"></script>
+    <script src="/js/app.js?v=20261121_msg"></script>
 
     <!-- Script điều khiển nghiệp vụ Trang Sách Bán Chạy -->
     <script>
@@ -1363,7 +1363,9 @@
                     ? '<span class="badge-tag badge-stock badge-outofstock"><i class="fas fa-ban"></i> Hết hàng</span>'
                     : `<span class="badge-tag badge-stock badge-instock"><i class="fas fa-check"></i> Còn ${book.stock}</span>`;
 
-                const bestsellerBadge = `<span class="badge-tag badge-bestseller"><i class="fas fa-fire"></i> BÁN CHẠY</span>`;
+                const bestsellerBadge = book.isBestSeller
+                    ? `<span class="badge-tag badge-bestseller"><i class="fas fa-fire"></i> BÁN CHẠY</span>`
+                    : '';
 
                 const discountBadge = (book.discountPercent && book.discountPercent > 0)
                     ? `<span class="badge-tag badge-discount">-${book.discountPercent}%</span>`
@@ -1384,11 +1386,11 @@
                 const stockPillClass = isOutOfStock ? 'stock-pill-empty' : 'stock-pill-ok';
                 const stockPillText = isOutOfStock ? 'Hết hàng' : `Kho: ${book.stock}`;
 
-                // 4. Số lượt bán (Đã bán) theo yêu cầu người dùng
+                // 4. Số lượt bán (Đã bán) chuẩn xác 100% từ Database
                 const soldCount = book.soldCount || 0;
                 const soldHtml = soldCount > 0
-                    ? `<span class="stock-pill stock-pill-sold" title="Đã bán ${soldCount} cuốn"><i class="fas fa-fire" style="color:#ef4444;"></i> Đã bán: ${bsFormatSold(soldCount)}</span>`
-                    : `<span class="stock-pill stock-pill-sold" title="Đã bán"><i class="fas fa-fire" style="color:#ef4444;"></i> Đã bán: ${Math.max(12, 100 - globalRank * 4)}</span>`;
+                    ? `<span class="stock-pill stock-pill-sold" title="Đã bán ${soldCount} cuốn"><i class="fas fa-fire" style="color:#ef4444;"></i> Đã bán: ${bsFormatSold(soldCount)} cuốn</span>`
+                    : `<span class="stock-pill stock-pill-sold" title="Chưa có lượt bán"><i class="fas fa-box-open" style="color:#94a3b8;"></i> Đã bán: 0</span>`;
 
                 // 5. Trạng thái yêu thích
                 const isWished = typeof window.wishlist !== 'undefined' && window.wishlist instanceof Set
