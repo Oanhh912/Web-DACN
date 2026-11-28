@@ -1087,7 +1087,7 @@ public class BookstoreApp {
             for (int i = 0; i < vouchers.size(); i++) {
                 Voucher v = vouchers.get(i);
                 if (i > 0) sb.append(",");
-                sb.append(String.format("{\"id\":%d,\"code\":%s,\"title\":%s,\"description\":%s,\"discountType\":%s,\"discountValue\":%.0f,\"minOrderAmount\":%.0f,\"maxDiscountAmount\":%.0f}",
+                sb.append(String.format("{\"id\":%d,\"code\":%s,\"title\":%s,\"description\":%s,\"discountType\":%s,\"discountValue\":%.0f,\"minOrderAmount\":%.0f,\"maxDiscountAmount\":%.0f,\"category\":%s,\"voucherType\":%s}",
                         v.getId(),
                         escapeJson(v.getCode()),
                         escapeJson(v.getTitle()),
@@ -1095,7 +1095,9 @@ public class BookstoreApp {
                         escapeJson(v.getDiscountType()),
                         v.getDiscountValue(),
                         v.getMinOrderAmount(),
-                        v.getMaxDiscountAmount()
+                        v.getMaxDiscountAmount(),
+                        escapeJson(v.getVoucherType()),
+                        escapeJson(v.getVoucherType())
                 ));
             }
             sb.append("],");
@@ -1174,8 +1176,77 @@ public class BookstoreApp {
         }
     }
 
+    static class CalculatedDiscounts {
+        Voucher productVoucher;
+        Voucher shippingVoucher;
+        double productDiscount;
+        double shippingDiscount;
+        double baseShippingFee;
+        double effectiveShippingFee;
+        double totalDiscount;
+        double finalTotal;
+        String combinedVoucherCode = "";
+    }
+
+    static CalculatedDiscounts calculateDiscounts(String productCode, String shippingCode, String fallbackCode, double subtotal) {
+        CalculatedDiscounts cd = new CalculatedDiscounts();
+        cd.baseShippingFee = subtotal >= 250000 ? 0 : 30000;
+
+        Voucher prodV = null;
+        Voucher shipV = null;
+
+        if (productCode != null && !productCode.trim().isEmpty()) {
+            Voucher v = DataStore.findVoucher(productCode.trim());
+            if (v != null && !v.isShippingVoucher()) prodV = v;
+        }
+        if (shippingCode != null && !shippingCode.trim().isEmpty()) {
+            Voucher v = DataStore.findVoucher(shippingCode.trim());
+            if (v != null && v.isShippingVoucher()) shipV = v;
+        }
+
+        if (prodV == null && shipV == null && fallbackCode != null && !fallbackCode.trim().isEmpty()) {
+            String[] parts = fallbackCode.split("[,+]");
+            for (String part : parts) {
+                String c = part.trim();
+                if (!c.isEmpty()) {
+                    Voucher v = DataStore.findVoucher(c);
+                    if (v != null) {
+                        if (v.isShippingVoucher() && shipV == null) {
+                            shipV = v;
+                        } else if (!v.isShippingVoucher() && prodV == null) {
+                            prodV = v;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (prodV != null && prodV.validate(subtotal) == null) {
+            cd.productVoucher = prodV;
+            cd.productDiscount = prodV.calculateDiscount(subtotal);
+        }
+
+        if (shipV != null && shipV.validate(subtotal) == null) {
+            cd.shippingVoucher = shipV;
+            double sDisc = shipV.calculateDiscount(cd.baseShippingFee > 0 ? cd.baseShippingFee : 30000);
+            if (sDisc > cd.baseShippingFee) sDisc = cd.baseShippingFee;
+            cd.shippingDiscount = sDisc;
+        }
+
+        cd.effectiveShippingFee = Math.max(0, cd.baseShippingFee - cd.shippingDiscount);
+        cd.totalDiscount = cd.productDiscount + cd.shippingDiscount;
+        cd.finalTotal = Math.max(0, subtotal - cd.productDiscount + cd.effectiveShippingFee);
+
+        List<String> codes = new ArrayList<>();
+        if (cd.productVoucher != null) codes.add(cd.productVoucher.getCode());
+        if (cd.shippingVoucher != null) codes.add(cd.shippingVoucher.getCode());
+        cd.combinedVoucherCode = String.join(", ", codes);
+
+        return cd;
+    }
+
     /**
-     * API kiểm tra mã giảm giá (Bước 4 - Backend tính lại toàn bộ giá)
+     * API kiểm tra mã giảm giá (Bước 4 - Hỗ trợ cả 2 loại mã: Giảm giá sản phẩm & Vận chuyển)
      */
     static class ApiValidateVoucherHandler implements HttpHandler {
         @Override
@@ -1187,7 +1258,12 @@ public class BookstoreApp {
 
             String body = readRequestBody(exchange);
             String code = extractJsonString(body, "code");
-            if (code == null || code.trim().isEmpty()) {
+            String productCode = extractJsonString(body, "productCode");
+            String shippingCode = extractJsonString(body, "shippingCode");
+
+            if ((code == null || code.trim().isEmpty()) &&
+                (productCode == null || productCode.trim().isEmpty()) &&
+                (shippingCode == null || shippingCode.trim().isEmpty())) {
                 sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Vui lòng nhập mã giảm giá!\"}");
                 return;
             }
@@ -1207,28 +1283,112 @@ public class BookstoreApp {
                 }
             }
 
-            Voucher v = DataStore.findVoucher(code);
-            if (v == null) {
-                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã giảm giá '" + code.trim().toUpperCase() + "' không hợp lệ hoặc không tồn tại. Vui lòng kiểm tra lại mã giảm giá!") + "}");
+            double baseShippingFee = subtotal >= 250000 ? 0 : 30000;
+
+            // Nếu chỉ truyền 1 mã `code` đơn lẻ
+            if (code != null && !code.trim().isEmpty() && (productCode == null || productCode.trim().isEmpty()) && (shippingCode == null || shippingCode.trim().isEmpty())) {
+                Voucher v = DataStore.findVoucher(code);
+                if (v == null) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã giảm giá '" + code.trim().toUpperCase() + "' không hợp lệ hoặc không tồn tại. Vui lòng kiểm tra lại mã giảm giá!") + "}");
+                    return;
+                }
+
+                String validationError = v.validate(subtotal);
+                if (validationError != null) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson(validationError) + "}");
+                    return;
+                }
+
+                String category = v.getVoucherType();
+                double discountAmount = 0;
+                double effectiveShippingFee = baseShippingFee;
+
+                if ("SHIPPING".equalsIgnoreCase(category)) {
+                    double shipDiscount = v.calculateDiscount(baseShippingFee > 0 ? baseShippingFee : 30000);
+                    if (shipDiscount > baseShippingFee) shipDiscount = baseShippingFee;
+                    discountAmount = shipDiscount;
+                    effectiveShippingFee = Math.max(0, baseShippingFee - shipDiscount);
+                } else {
+                    discountAmount = v.calculateDiscount(subtotal);
+                }
+
+                double finalTotal = Math.max(0, subtotal - (("PRODUCT".equalsIgnoreCase(category)) ? discountAmount : 0) + effectiveShippingFee);
+
+                String json = String.format("{\"success\":true,\"message\":\"Áp dụng mã giảm giá thành công!\",\"code\":%s,\"title\":%s,\"category\":%s,\"voucherType\":%s,\"discountAmount\":%.0f,\"subtotal\":%.0f,\"shippingFee\":%.0f,\"effectiveShippingFee\":%.0f,\"finalTotal\":%.0f}",
+                        escapeJson(v.getCode()),
+                        escapeJson(v.getTitle()),
+                        escapeJson(category),
+                        escapeJson(category),
+                        discountAmount,
+                        subtotal,
+                        baseShippingFee,
+                        effectiveShippingFee,
+                        finalTotal
+                );
+                sendResponse(exchange, 200, "application/json; charset=UTF-8", json);
                 return;
             }
 
-            String validationError = v.validate(subtotal);
-            if (validationError != null) {
-                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson(validationError) + "}");
-                return;
+            // Nếu truyền đồng thời hoặc riêng biệt productCode / shippingCode
+            Voucher prodV = null;
+            double prodDiscount = 0;
+            if (productCode != null && !productCode.trim().isEmpty()) {
+                prodV = DataStore.findVoucher(productCode);
+                if (prodV == null) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã giảm giá sản phẩm '" + productCode.trim().toUpperCase() + "' không tồn tại!") + "}");
+                    return;
+                }
+                if (prodV.isShippingVoucher()) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã '" + productCode.trim().toUpperCase() + "' là mã vận chuyển, không được dùng làm mã sản phẩm!") + "}");
+                    return;
+                }
+                String err = prodV.validate(subtotal);
+                if (err != null) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson(err) + "}");
+                    return;
+                }
+                prodDiscount = prodV.calculateDiscount(subtotal);
             }
 
-            double discountAmount = v.calculateDiscount(subtotal);
-            double shippingFee = subtotal >= 250000 ? 0 : 30000;
-            double finalTotal = Math.max(0, subtotal - discountAmount + shippingFee);
+            Voucher shipV = null;
+            double shipDiscount = 0;
+            if (shippingCode != null && !shippingCode.trim().isEmpty()) {
+                shipV = DataStore.findVoucher(shippingCode);
+                if (shipV == null) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã miễn phí vận chuyển '" + shippingCode.trim().toUpperCase() + "' không tồn tại!") + "}");
+                    return;
+                }
+                if (!shipV.isShippingVoucher()) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã '" + shippingCode.trim().toUpperCase() + "' là mã sản phẩm, không được dùng làm mã vận chuyển!") + "}");
+                    return;
+                }
+                String err = shipV.validate(subtotal);
+                if (err != null) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson(err) + "}");
+                    return;
+                }
+                shipDiscount = shipV.calculateDiscount(baseShippingFee > 0 ? baseShippingFee : 30000);
+                if (shipDiscount > baseShippingFee) shipDiscount = baseShippingFee;
+            }
 
-            String json = String.format("{\"success\":true,\"message\":\"Áp dụng mã giảm giá thành công!\",\"code\":%s,\"title\":%s,\"discountAmount\":%.0f,\"subtotal\":%.0f,\"shippingFee\":%.0f,\"finalTotal\":%.0f}",
-                    escapeJson(v.getCode()),
-                    escapeJson(v.getTitle()),
-                    discountAmount,
+            double effectiveShippingFee = Math.max(0, baseShippingFee - shipDiscount);
+            double totalDiscount = prodDiscount + shipDiscount;
+            double finalTotal = Math.max(0, subtotal - prodDiscount + effectiveShippingFee);
+
+            String json = String.format("{\"success\":true,\"message\":\"Áp dụng mã giảm giá thành công!\"," +
+                    "\"productCode\":%s,\"productTitle\":%s,\"productDiscount\":%.0f," +
+                    "\"shippingCode\":%s,\"shippingTitle\":%s,\"shippingDiscount\":%.0f," +
+                    "\"subtotal\":%.0f,\"shippingFee\":%.0f,\"effectiveShippingFee\":%.0f,\"totalDiscount\":%.0f,\"finalTotal\":%.0f}",
+                    escapeJson(prodV != null ? prodV.getCode() : ""),
+                    escapeJson(prodV != null ? prodV.getTitle() : ""),
+                    prodDiscount,
+                    escapeJson(shipV != null ? shipV.getCode() : ""),
+                    escapeJson(shipV != null ? shipV.getTitle() : ""),
+                    shipDiscount,
                     subtotal,
-                    shippingFee,
+                    baseShippingFee,
+                    effectiveShippingFee,
+                    totalDiscount,
                     finalTotal
             );
             sendResponse(exchange, 200, "application/json; charset=UTF-8", json);
@@ -1278,6 +1438,8 @@ public class BookstoreApp {
             paymentMethod = paymentMethod.trim().toUpperCase();
 
             String voucherCode = extractJsonString(body, "voucherCode");
+            String productVoucherCode = extractJsonString(body, "productVoucherCode");
+            String shippingVoucherCode = extractJsonString(body, "shippingVoucherCode");
             String note = extractJsonString(body, "note");
             if (note == null) note = "";
             boolean isBuyNow = extractJsonBoolean(body, "isBuyNow", false);
@@ -1328,25 +1490,46 @@ public class BookstoreApp {
                 return;
             }
 
-            // Bước 4: Kiểm tra và tính mã giảm giá
-            double discountAmount = 0;
-            if (voucherCode != null && !voucherCode.trim().isEmpty()) {
-                Voucher v = DataStore.findVoucher(voucherCode.trim());
-                if (v == null) {
-                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã giảm giá '" + voucherCode.trim().toUpperCase() + "' không hợp lệ hoặc không tồn tại. Vui lòng kiểm tra lại mã giảm giá!") + "}");
+            // Bước 4: Kiểm tra và tính mã giảm giá (Hỗ trợ 1 mã sản phẩm + 1 mã vận chuyển)
+            if (productVoucherCode != null && !productVoucherCode.trim().isEmpty()) {
+                Voucher pv = DataStore.findVoucher(productVoucherCode.trim());
+                if (pv == null) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã giảm giá sản phẩm '" + productVoucherCode.trim().toUpperCase() + "' không tồn tại!") + "}");
                     return;
                 }
-                String vErr = v.validate(subtotal);
-                if (vErr != null) {
-                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson(vErr) + "}");
+                if (pv.isShippingVoucher()) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã '" + pv.getCode() + "' là mã vận chuyển, không được dùng làm mã sản phẩm!") + "}");
                     return;
                 }
-                discountAmount = v.calculateDiscount(subtotal);
+                String err = pv.validate(subtotal);
+                if (err != null) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson(err) + "}");
+                    return;
+                }
             }
 
-            // Phí vận chuyển: Miễn phí nếu subtotal >= 250.000đ, ngược lại 30.000đ
-            double shippingFee = subtotal >= 250000 ? 0 : 30000;
-            double totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
+            if (shippingVoucherCode != null && !shippingVoucherCode.trim().isEmpty()) {
+                Voucher sv = DataStore.findVoucher(shippingVoucherCode.trim());
+                if (sv == null) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã vận chuyển '" + shippingVoucherCode.trim().toUpperCase() + "' không tồn tại!") + "}");
+                    return;
+                }
+                if (!sv.isShippingVoucher()) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson("Mã '" + sv.getCode() + "' là mã sản phẩm, không được dùng làm mã vận chuyển!") + "}");
+                    return;
+                }
+                String err = sv.validate(subtotal);
+                if (err != null) {
+                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson(err) + "}");
+                    return;
+                }
+            }
+
+            CalculatedDiscounts cd = calculateDiscounts(productVoucherCode, shippingVoucherCode, voucherCode, subtotal);
+            double discountAmount = cd.totalDiscount;
+            double shippingFee = cd.effectiveShippingFee;
+            double totalAmount = cd.finalTotal;
+            String finalVoucherCode = cd.combinedVoucherCode;
 
             // BƯỚC 6: XỬ LÝ PHƯƠNG THỨC THANH TOÁN
             if ("ONLINE".equalsIgnoreCase(paymentMethod)) {
@@ -1365,7 +1548,7 @@ public class BookstoreApp {
                 }
                 itemsJson.append("]");
 
-                String json = String.format("{\"success\":true,\"needsOnlineModal\":true,\"subtotal\":%.0f,\"discountAmount\":%.0f,\"shippingFee\":%.0f,\"totalAmount\":%.0f,\"recipientName\":%s,\"recipientPhone\":%s,\"deliveryAddress\":%s,\"voucherCode\":%s,\"addressId\":%d,\"note\":%s,\"items\":%s,\"isBuyNow\":%b}",
+                String json = String.format("{\"success\":true,\"needsOnlineModal\":true,\"subtotal\":%.0f,\"discountAmount\":%.0f,\"shippingFee\":%.0f,\"totalAmount\":%.0f,\"recipientName\":%s,\"recipientPhone\":%s,\"deliveryAddress\":%s,\"voucherCode\":%s,\"productVoucherCode\":%s,\"shippingVoucherCode\":%s,\"addressId\":%d,\"note\":%s,\"items\":%s,\"isBuyNow\":%b}",
                         subtotal,
                         discountAmount,
                         shippingFee,
@@ -1373,7 +1556,9 @@ public class BookstoreApp {
                         escapeJson(address.getRecipientName()),
                         escapeJson(address.getPhone()),
                         escapeJson(address.getFullAddress()),
-                        escapeJson(voucherCode != null ? voucherCode : ""),
+                        escapeJson(finalVoucherCode),
+                        escapeJson(cd.productVoucher != null ? cd.productVoucher.getCode() : ""),
+                        escapeJson(cd.shippingVoucher != null ? cd.shippingVoucher.getCode() : ""),
                         address.getId(),
                         escapeJson(note),
                         itemsJson.toString(),
@@ -1396,7 +1581,7 @@ public class BookstoreApp {
                     user.getUsername(),
                     address,
                     orderItems,
-                    voucherCode,
+                    finalVoucherCode,
                     subtotal,
                     discountAmount,
                     shippingFee,
@@ -1493,22 +1678,20 @@ public class BookstoreApp {
                 return;
             }
 
-            double discountAmount = 0;
-            if (voucherCode != null && !voucherCode.trim().isEmpty()) {
-                Voucher v = DataStore.findVoucher(voucherCode.trim());
-                if (v != null && v.validate(subtotal) == null) {
-                    discountAmount = v.calculateDiscount(subtotal);
-                }
-            }
-            double shippingFee = subtotal >= 250000 ? 0 : 30000;
-            double totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
+            String productVoucherCode = extractJsonString(body, "productVoucherCode");
+            String shippingVoucherCode = extractJsonString(body, "shippingVoucherCode");
+            CalculatedDiscounts cd = calculateDiscounts(productVoucherCode, shippingVoucherCode, voucherCode, subtotal);
+            double discountAmount = cd.totalDiscount;
+            double shippingFee = cd.effectiveShippingFee;
+            double totalAmount = cd.finalTotal;
+            String finalVoucherCode = cd.combinedVoucherCode;
 
             String transactionId = "VNQR" + System.currentTimeMillis();
             Order order = DataStore.createOrder(
                     user.getUsername(),
                     address,
                     orderItems,
-                    voucherCode,
+                    finalVoucherCode,
                     subtotal,
                     discountAmount,
                     shippingFee,
@@ -6554,7 +6737,7 @@ public class BookstoreApp {
 
                 String rbRatingHtml = (rb.getReviewCount() <= 0)
                         ? "<span class=\"no-rating-text\"><i class=\"far fa-star\"></i> Hiện chưa có đánh giá nào</span>"
-                        : String.format("<div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n                <span class=\"review-count\">(%d đánh giá)</span>", rb.getRating(), rb.getReviewCount());
+                        : String.format("<div class=\"book-rating-group\"><div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n                <span class=\"review-count\">(%d đánh giá)</span></div>", rb.getRating(), rb.getReviewCount());
 
                 rbHtml.append(String.format(
                         "<div class=\"%s\" data-id=\"%d\" data-code=\"%s\" data-title=\"%s\" data-author=\"%s\" data-publisher=\"%s\" data-price=\"%.0f\" data-original-price=\"%.0f\" data-formatted-price=\"%s\" data-category=\"%s\" data-stock=\"%d\" data-is-out-of-stock=\"%b\" data-promotion=\"%s\" data-image=\"%s\" data-desc=\"%s\" data-rating=\"%.1f\" data-review-count=\"%d\">\n" +
@@ -6862,8 +7045,8 @@ public class BookstoreApp {
                         "            <p class=\"book-author\" title=\"Tác giả\"><i class=\"fas fa-feather-alt\"></i> %s</p>\n" +
                         "            <p class=\"book-publisher\" title=\"Nhà xuất bản\"><i class=\"fas fa-building-columns\"></i> %s</p>\n" +
                         "            <div class=\"book-rating-row\">\n" +
-                        "                <div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n" +
-                        "                <span class=\"review-count\">(%d đánh giá)</span>\n" +
+                        "                <div class=\"book-rating-group\"><div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n" +
+                        "                <span class=\"review-count\">(%d đánh giá)</span></div>\n" +
                         "                <span class=\"stock-pill %s\">%s</span>\n" +
                         "            </div>\n" +
                         "            <div class=\"book-price-row\">\n" +
@@ -7124,7 +7307,7 @@ public class BookstoreApp {
 
                 String ratingHtml = (b.getReviewCount() <= 0)
                         ? "<span class=\"no-rating-text\"><i class=\"far fa-star\"></i> Hiện chưa có đánh giá nào</span>"
-                        : String.format("<div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n                <span class=\"review-count\">(%d đánh giá)</span>", b.getRating(), b.getReviewCount());
+                        : String.format("<div class=\"book-rating-group\"><div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n                <span class=\"review-count\">(%d đánh giá)</span></div>", b.getRating(), b.getReviewCount());
 
                 booksHtml.append(String.format(
                         "<div class=\"%s\" data-id=\"%d\" data-code=\"%s\" data-title=\"%s\" data-author=\"%s\" data-publisher=\"%s\" data-price=\"%.0f\" data-original-price=\"%.0f\" data-formatted-price=\"%s\" data-category=\"%s\" data-stock=\"%d\" data-is-out-of-stock=\"%b\" data-promotion=\"%s\" data-image=\"%s\" data-desc=\"%s\" data-rating=\"%.1f\" data-review-count=\"%d\">\n" +

@@ -63,6 +63,34 @@ public class DataStore {
         ensureChatbotConversationTables();
         ensureCartTableSchema();
         ensureWishlistTableSchema();
+        repairVoucherEncoding();
+    }
+
+    public static void repairVoucherEncoding() {
+        try (Connection conn = DBContext.getConnection();
+             Statement st = conn.createStatement()) {
+            st.executeUpdate("UPDATE ma_giam_gia SET title = 'Ưu đãi đặc biệt giảm 35.000đ', description = 'Giảm trực tiếp 35.000đ cho đơn từ 400.000đ' WHERE code = 'BTSPN35'");
+            st.executeUpdate("UPDATE ma_giam_gia SET title = 'Ưu đãi đặc biệt giảm 25.000đ', description = 'Giảm trực tiếp 25.000đ cho đơn từ 300.000đ' WHERE code = 'BTSPN25'");
+            st.executeUpdate("UPDATE ma_giam_gia SET title = 'Ưu đãi đặc biệt giảm 50.000đ', description = 'Giảm trực tiếp 50.000đ cho đơn từ 500.000đ' WHERE code = 'BTSPN50'");
+            st.executeUpdate("UPDATE ma_giam_gia SET title = 'Miễn phí vận chuyển 29.000đ', description = 'Giảm 29.000đ phí giao hàng cho đơn từ 400.000đ' WHERE code = 'FREESHIP29K'");
+        } catch (Exception ignored) {}
+    }
+
+    public static String sanitizeVoucherText(String code, String text, boolean isTitle) {
+        if (text == null) return "";
+        if (text.contains("?")) {
+            String c = code != null ? code.trim().toUpperCase() : "";
+            if ("BTSPN35".equals(c)) {
+                return isTitle ? "Ưu đãi đặc biệt giảm 35.000đ" : "Giảm trực tiếp 35.000đ cho đơn từ 400.000đ";
+            } else if ("BTSPN25".equals(c)) {
+                return isTitle ? "Ưu đãi đặc biệt giảm 25.000đ" : "Giảm trực tiếp 25.000đ cho đơn từ 300.000đ";
+            } else if ("BTSPN50".equals(c)) {
+                return isTitle ? "Ưu đãi đặc biệt giảm 50.000đ" : "Giảm trực tiếp 50.000đ cho đơn từ 500.000đ";
+            } else if ("FREESHIP29K".equals(c)) {
+                return isTitle ? "Miễn phí vận chuyển 29.000đ" : "Giảm 29.000đ phí giao hàng cho đơn từ 400.000đ";
+            }
+        }
+        return text;
     }
 
     public static void ensureCategoryTableSchema() {
@@ -229,6 +257,10 @@ public class DataStore {
         memoryVouchers.add(new Voucher(4, "TRI_THUC", "Giảm 15% Sách Kỹ Năng & Tâm Lý", "Giảm 15% tối đa 50.000đ cho đơn hàng từ 100.000đ", "PERCENT", 15, 100000, 50000, "2026-01-01", "2026-12-31", true, 300, 15));
         memoryVouchers.add(new Voucher(5, "HETHAN", "Mã Giảm Giá Đã Hết Hạn (Để kiểm thử luồng 4)", "Mã mẫu kiểm thử lỗi hết hạn", "FIXED", 50000, 100000, 0, "2023-01-01", "2023-12-31", true, 100, 5));
         memoryVouchers.add(new Voucher(6, "CHUADUNG", "Mã Tạm Khóa (Để kiểm thử luồng 4)", "Mã mẫu kiểm thử lỗi chưa mở", "FIXED", 20000, 50000, 0, "2026-01-01", "2026-12-31", false, 100, 0));
+        memoryVouchers.add(new Voucher(8, "BTSPN35", "Ưu đãi đặc biệt giảm 35.000đ", "Giảm trực tiếp 35.000đ cho đơn từ 400.000đ", "FIXED", 35000, 400000, 0, "2026-01-01", "2026-12-31", true, 500, 0));
+        memoryVouchers.add(new Voucher(9, "BTSPN25", "Ưu đãi đặc biệt giảm 25.000đ", "Giảm trực tiếp 25.000đ cho đơn từ 300.000đ", "FIXED", 25000, 300000, 0, "2026-01-01", "2026-12-31", true, 500, 0));
+        memoryVouchers.add(new Voucher(10, "BTSPN50", "Ưu đãi đặc biệt giảm 50.000đ", "Giảm trực tiếp 50.000đ cho đơn từ 500.000đ", "FIXED", 50000, 500000, 0, "2026-01-01", "2026-12-31", true, 500, 0));
+        memoryVouchers.add(new Voucher(11, "FREESHIP29K", "Miễn phí vận chuyển 29.000đ", "Giảm 29.000đ phí giao hàng cho đơn từ 400.000đ", "FIXED", 29000, 400000, 0, "2026-01-01", "2026-12-31", true, 500, 0));
 
         // Khởi tạo phương thức thanh toán (PHUONG_THUC_TT)
         memoryPaymentMethods.add(new PaymentMethod(1, "COD", "Thanh toán tiền mặt khi nhận hàng (COD)", "Nhận sách, kiểm tra hàng rồi thanh toán cho shipper", true));
@@ -2841,11 +2873,12 @@ public class DataStore {
             ps.setString(1, cleanCode);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
+                    String vCode = rs.getString("code");
                     return new Voucher(
                             rs.getInt("id"),
-                            rs.getString("code"),
-                            rs.getString("title"),
-                            rs.getString("description"),
+                            vCode,
+                            sanitizeVoucherText(vCode, rs.getString("title"), true),
+                            sanitizeVoucherText(vCode, rs.getString("description"), false),
                             rs.getString("discount_type"),
                             rs.getDouble("discount_value"),
                             rs.getDouble("min_order_amount"),
@@ -2878,11 +2911,12 @@ public class DataStore {
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                String vCode = rs.getString("code");
                 list.add(new Voucher(
                         rs.getInt("id"),
-                        rs.getString("code"),
-                        rs.getString("title"),
-                        rs.getString("description"),
+                        vCode,
+                        sanitizeVoucherText(vCode, rs.getString("title"), true),
+                        sanitizeVoucherText(vCode, rs.getString("description"), false),
                         rs.getString("discount_type"),
                         rs.getDouble("discount_value"),
                         rs.getDouble("min_order_amount"),
@@ -2913,11 +2947,12 @@ public class DataStore {
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                String vCode = rs.getString("code");
                 list.add(new Voucher(
                         rs.getInt("id"),
-                        rs.getString("code"),
-                        rs.getString("title"),
-                        rs.getString("description"),
+                        vCode,
+                        sanitizeVoucherText(vCode, rs.getString("title"), true),
+                        sanitizeVoucherText(vCode, rs.getString("description"), false),
                         rs.getString("discount_type"),
                         rs.getDouble("discount_value"),
                         rs.getDouble("min_order_amount"),
@@ -2945,11 +2980,12 @@ public class DataStore {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
+                    String vCode = rs.getString("code");
                     return new Voucher(
                             rs.getInt("id"),
-                            rs.getString("code"),
-                            rs.getString("title"),
-                            rs.getString("description"),
+                            vCode,
+                            sanitizeVoucherText(vCode, rs.getString("title"), true),
+                            sanitizeVoucherText(vCode, rs.getString("description"), false),
                             rs.getString("discount_type"),
                             rs.getDouble("discount_value"),
                             rs.getDouble("min_order_amount"),
@@ -3448,11 +3484,17 @@ public class DataStore {
                     }
                 }
 
-                // Nếu có áp dụng voucher -> tăng used_count
+                // Nếu có áp dụng voucher -> tăng used_count (hỗ trợ nhiều mã cách nhau bằng dấu phẩy)
                 if (voucherCode != null && !voucherCode.trim().isEmpty()) {
-                    try (PreparedStatement psVoucher = conn.prepareStatement("UPDATE ma_giam_gia SET used_count = used_count + 1 WHERE UPPER(code) = ?")) {
-                        psVoucher.setString(1, voucherCode.trim().toUpperCase());
-                        psVoucher.executeUpdate();
+                    String[] codes = voucherCode.split("[,+]");
+                    for (String c : codes) {
+                        c = c.trim();
+                        if (!c.isEmpty()) {
+                            try (PreparedStatement psVoucher = conn.prepareStatement("UPDATE ma_giam_gia SET used_count = used_count + 1 WHERE UPPER(code) = ?")) {
+                                psVoucher.setString(1, c.toUpperCase());
+                                psVoucher.executeUpdate();
+                            }
+                        }
                     }
                 }
 
@@ -3466,8 +3508,14 @@ public class DataStore {
 
         // Tăng used_count trong memory
         if (voucherCode != null && !voucherCode.trim().isEmpty()) {
-            Voucher v = findVoucher(voucherCode);
-            if (v != null) v.setUsedCount(v.getUsedCount() + 1);
+            String[] codes = voucherCode.split("[,+]");
+            for (String c : codes) {
+                c = c.trim();
+                if (!c.isEmpty()) {
+                    Voucher v = findVoucher(c);
+                    if (v != null) v.setUsedCount(v.getUsedCount() + 1);
+                }
+            }
         }
 
         memoryOrders.add(0, order);

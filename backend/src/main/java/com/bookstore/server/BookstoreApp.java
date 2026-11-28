@@ -6554,7 +6554,7 @@ public class BookstoreApp {
 
                 String rbRatingHtml = (rb.getReviewCount() <= 0)
                         ? "<span class=\"no-rating-text\"><i class=\"far fa-star\"></i> Hiện chưa có đánh giá nào</span>"
-                        : String.format("<div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n                <span class=\"review-count\">(%d đánh giá)</span>", rb.getRating(), rb.getReviewCount());
+                        : String.format("<div class=\"book-rating-group\"><div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n                <span class=\"review-count\">(%d đánh giá)</span></div>", rb.getRating(), rb.getReviewCount());
 
                 rbHtml.append(String.format(
                         "<div class=\"%s\" data-id=\"%d\" data-code=\"%s\" data-title=\"%s\" data-author=\"%s\" data-publisher=\"%s\" data-price=\"%.0f\" data-original-price=\"%.0f\" data-formatted-price=\"%s\" data-category=\"%s\" data-stock=\"%d\" data-is-out-of-stock=\"%b\" data-promotion=\"%s\" data-image=\"%s\" data-desc=\"%s\" data-rating=\"%.1f\" data-review-count=\"%d\">\n" +
@@ -6862,8 +6862,8 @@ public class BookstoreApp {
                         "            <p class=\"book-author\" title=\"Tác giả\"><i class=\"fas fa-feather-alt\"></i> %s</p>\n" +
                         "            <p class=\"book-publisher\" title=\"Nhà xuất bản\"><i class=\"fas fa-building-columns\"></i> %s</p>\n" +
                         "            <div class=\"book-rating-row\">\n" +
-                        "                <div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n" +
-                        "                <span class=\"review-count\">(%d đánh giá)</span>\n" +
+                        "                <div class=\"book-rating-group\"><div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n" +
+                        "                <span class=\"review-count\">(%d đánh giá)</span></div>\n" +
                         "                <span class=\"stock-pill %s\">%s</span>\n" +
                         "            </div>\n" +
                         "            <div class=\"book-price-row\">\n" +
@@ -7124,7 +7124,7 @@ public class BookstoreApp {
 
                 String ratingHtml = (b.getReviewCount() <= 0)
                         ? "<span class=\"no-rating-text\"><i class=\"far fa-star\"></i> Hiện chưa có đánh giá nào</span>"
-                        : String.format("<div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n                <span class=\"review-count\">(%d đánh giá)</span>", b.getRating(), b.getReviewCount());
+                        : String.format("<div class=\"book-rating-group\"><div class=\"stars\"><i class=\"fas fa-star\"></i> <span>%.1f</span></div>\n                <span class=\"review-count\">(%d đánh giá)</span></div>", b.getRating(), b.getReviewCount());
 
                 booksHtml.append(String.format(
                         "<div class=\"%s\" data-id=\"%d\" data-code=\"%s\" data-title=\"%s\" data-author=\"%s\" data-publisher=\"%s\" data-price=\"%.0f\" data-original-price=\"%.0f\" data-formatted-price=\"%s\" data-category=\"%s\" data-stock=\"%d\" data-is-out-of-stock=\"%b\" data-promotion=\"%s\" data-image=\"%s\" data-desc=\"%s\" data-rating=\"%.1f\" data-review-count=\"%d\">\n" +

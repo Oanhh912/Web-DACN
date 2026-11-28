@@ -1,0 +1,604 @@
+-- MariaDB dump 10.19  Distrib 10.4.32-MariaDB, for Win64 (AMD64)
+--
+-- Host: localhost    Database: web_bookora
+-- ------------------------------------------------------
+-- Server version	10.4.32-MariaDB
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!40101 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+
+--
+-- Current Database: `web_bookora`
+--
+
+CREATE DATABASE /*!32312 IF NOT EXISTS*/ `web_bookora` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */;
+
+USE `web_bookora`;
+
+--
+-- Table structure for table `books`
+--
+
+DROP TABLE IF EXISTS `books`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `books` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(50) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `author` varchar(150) NOT NULL,
+  `publisher` varchar(150) NOT NULL DEFAULT 'NXB Trẻ',
+  `price` double NOT NULL,
+  `original_price` double DEFAULT 0,
+  `category` varchar(100) NOT NULL,
+  `stock` int(11) NOT NULL DEFAULT 10,
+  `rating` double DEFAULT 5,
+  `review_count` int(11) DEFAULT 0,
+  `image` varchar(500) DEFAULT NULL,
+  `description` text DEFAULT NULL,
+  `promotion` varchar(255) DEFAULT 'Tặng bookmark độc quyền',
+  `is_bestseller` tinyint(1) DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `publish_year` int(11) DEFAULT 2024,
+  `page_count` int(11) DEFAULT 250,
+  `weight` int(11) DEFAULT 350,
+  `dimensions` varchar(100) DEFAULT '21 x 13.5 x 1.2 cm',
+  `cover_format` varchar(50) DEFAULT 'Bìa Mềm',
+  `status` varchar(50) NOT NULL DEFAULT 'DANG_KINH_DOAN',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code` (`code`)
+) ENGINE=InnoDB AUTO_INCREMENT=40 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `books`
+--
+
+LOCK TABLES `books` WRITE;
+/*!40000 ALTER TABLE `books` DISABLE KEYS */;
+INSERT INTO `books` VALUES (1,'MS001','Nhà Giả Kim (The Alchemist)','Paulo Coelho','NXB Hội Nhà Văn',89000,99000,'Văn học',19,5,2,'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500','Cuốn sách kinh điển kể về hành trình theo đuổi ước mơ và lắng nghe tiếng gọi của trái tim của chàng chăn cừu Santiago.','Giảm 20% - Tặng kèm Bookmark Santiago',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(2,'MS002','Đắc Nhân Tâm (How to Win Friends)','Dale Carnegie','NXB Tổng Hợp',88000,110000,'Kỹ năng sống chốn văn phòng',19,4.8,2350,'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500','Nghệ thuật thu phục lòng người đỉnh cao, cuốn sách gối đầu giường của hàng triệu độc giả trên toàn thế giới.','Tặng Ebook kỹ năng giao tiếp',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(3,'MS003','Clean Code: A Handbook of Agile Software Craftsmanship','Robert C. Martin (Uncle Bob)','NXB Thông Tin & Truyền Thông',285000,350000,'Công nghệ',13,4.9,890,'https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=500','Cẩm nang kinh điển của mọi lập trình viên phần mềm để viết mã nguồn sạch sẽ, dễ bảo trì và mở rộng.','Giảm ngay 65.000đ khi mua hôm nay',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(4,'MS004','Tư Duy Nhanh Và Chậm (Thinking, Fast and Slow)','Daniel Kahneman','NXB Thế Giới',145000,185000,'Tâm lý học',11,4,1,'https://images.unsplash.com/photo-1541963463532-d68292c34b19?w=500','Giải thích hai hệ thống thúc đẩy cách chúng ta tư duy và đưa ra các quyết định trong cuộc sống.','Tặng bookmark độc quyền',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(5,'MS005','Cha Giàu Cha Nghèo (Rich Dad Poor Dad)','Robert T. Kiyosaki','NXB Trẻ',95000,125000,'Kinh tế',42,4.8,1890,'https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=500','Bài học về tư duy tài chính độc lập và cách để đồng tiền làm việc cho chính bạn thay vì làm việc vì tiền.','Ưu đãi combo sách kinh tế',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(6,'MS006','Muôn Kiếp Nhân Sinh (Phần 1 & 2)','Nguyên Phong','NXB Tổng Hợp',168000,210000,'Tâm linh & Đời sống',17,4.9,1560,'https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=500','Tác phẩm ghi lại những trải nghiệm tiền kiếp kỳ lạ và thông điệp sâu sắc về quy luật nhân quả của vũ trụ.','Bản in đặc biệt bìa cứng',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(7,'MS007','Cây Cam Ngọt Của Tôi','José Mauro de Vasconcelos','NXB Hội Nhà Văn',82000,108000,'Văn học',22,4.9,3200,'https://images.unsplash.com/photo-1495640388908-05fa85288e61?w=500','Câu chuyện cảm động rơi nước mắt về tuổi thơ hồn nhiên nhưng đầy vết thương của cậu bé Zezé.','Tặng thiệp minh họa màu',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(8,'MS008','Thiết Kế Giải Thuật & Cấu Trúc Dữ Liệu','Thomas H. Cormen','NXB Khoa Học & Kỹ Thuật',320000,390000,'Công nghệ',0,4.8,410,'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=500','Giáo trình toàn diện về giải thuật cơ bản và nâng cao dành cho sinh viên và kỹ sư công nghệ thông tin.','Tạm hết hàng - Đang tái bản',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(9,'MS009','Thói Quen Nguyên Tử (Atomic Habits)','James Clear','NXB Thế Giới',129000,169000,'Kỹ năng sống chốn văn phòng',30,4.9,2900,'https://images.unsplash.com/photo-1476275466078-4007374efbbe?w=500','Cách mạng hóa cuộc sống của bạn từ những thay đổi cực kỳ nhỏ bé nhưng mang lại hiệu quả phi thường mỗi ngày.','Tặng biểu mẫu Habit Tracker 30 ngày',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(10,'MS010','Hoàng Tử Bé (The Little Prince)','Antoine de Saint-Exupéry','NXB Kim Đồng',65000,85000,'Văn học',24,4.9,1820,'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500','Kiệt tác văn học Pháp mang thông điệp triết lý sâu sắc về tình bạn, tình yêu và cái nhìn trong trẻo của trẻ thơ.','Trọn bộ sticker nhân vật màu',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(11,'MS011','Tâm Lý Học Về Tiền (The Psychology of Money)','Morgan Housel','NXB Trẻ',136000,170000,'Kinh tế',19,4.9,2150,'https://images.unsplash.com/photo-1592496431122-2349e0fbc666?w=500','19 câu chuyện ngắn khám phá những cách kỳ lạ mà mọi người nghĩ về tiền bạc và cách quản lý tài chính thông minh.','Giảm 20% cho khách hàng thân thiết',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(12,'MS012','Sapiens: Lược Sử Loài Người','Yuval Noah Harari','NXB Tri Thức',195000,250000,'Khoa học',14,4.9,3400,'https://images.unsplash.com/photo-1447069387593-a5de0862481e?w=500','Hành trình kỳ vĩ kể về lịch sử tiến hóa của loài người từ thời kỳ đồ đá cho đến kỷ nguyên hiện đại.','Freeship đơn hàng trên 200k',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(13,'MS013','Khởi Nghiệp Tinh Gọn (The Lean Startup)','Eric Ries','NXB Lao Động',125000,160000,'Kinh tế',11,4.8,980,'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=500','Phương pháp xây dựng doanh nghiệp đổi mới sáng tạo thành công vượt bậc trong thời đại biến động.','Tặng tài liệu mẫu Pitch Deck',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(14,'MS014','The Pragmatic Programmer: 20th Anniversary Edition','David Thomas, Andrew Hunt','NXB Thông Tin & Truyền Thông',310000,380000,'Công nghệ',8,4.9,760,'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=500','Cẩm nang từ các bậc thầy lập trình giúp bạn nâng tầm kỹ năng từ một thợ code thành kỹ sư phần mềm thực thụ.','Tặng kèm cheat sheet phím tắt',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(15,'MS015','Dám Bị Ghét','Kishimi Ichiro, Koga Fumitake','NXB Nhã Nam',98000,125000,'Tâm lý học',20,4.7,1950,'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?w=500','Đối thoại triết học dựa trên tâm lý học Alfred Adler giúp bạn tìm thấy tự do và dũng khí sống thật với chính mình.','Tặng kèm sổ tay mini',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(16,'MS016','Bố Già (The Godfather)','Mario Puzo','NXB Văn Học',118000,150000,'Văn học',16,4.9,4100,'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500','Tiểu thuyết kinh điển về thế giới mafia Ý-Mỹ, đỉnh cao của nghệ thuật xây dựng nhân vật và quyền lực.','Bản dịch mới đầy đủ nhất',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(17,'MS017','Mắt Biếc','Nguyễn Nhật Ánh','NXB Trẻ',72000,90000,'Văn học',32,4.8,5200,'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500','Mối tình si ngốc nghếch, trong sáng nhưng da diết của Ngạn dành cho cô bạn thời thơ ấu có đôi mắt biếc.','Tặng postcard nghệ thuật',1,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(18,'MS018','Từ Tốt Đến Vĩ Đại (Good to Great)','Jim Collins','NXB Trẻ',149000,195000,'Kinh tế',9,4.8,1200,'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=500','Nghiên cứu công phu về lý do tại sao một số công ty có thể tạo ra bước nhảy vọt phi thường còn số khác thì không.','Giảm giá 24%',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(19,'MS019','Clean Architecture: A Craftsman\'s Guide','Robert C. Martin (Uncle Bob)','NXB Thông Tin & Truyền Thông',295000,360000,'Công nghệ',8,4.9,680,'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=500','Quy tắc vàng về kiến trúc phần mềm giúp hệ thống bền vững, độc lập framework và dễ dàng kiểm thử.','Giảm ngay 65.000đ khi đặt trước',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(20,'MS020','Sức Mạnh Của Hiện Tại (The Power of Now)','Eckhart Tolle','NXB Tổng Hợp',105000,135000,'Tâm linh & Đời sống',0,4.8,1430,'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=500','Hướng dẫn thức tỉnh tâm thức, giải phóng bản thân khỏi nỗi đau quá khứ và sự lo lắng về tương lai.','Tạm hết hàng - Vui lòng chờ đợt mới',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(21,'MS021','7 Thói Quen Của Bạn Trẻ Thành Đạt','Sean Covey','NXB Trẻ',95000,120000,'Kỹ năng sống chốn văn phòng',24,4.8,2670,'https://images.unsplash.com/photo-1589829085413-56de8ae18c73?w=500','Chiếc la bàn chỉ đường giúp thanh thiếu niên rèn luyện nhân cách, xác định mục tiêu và gặt hái thành công.','Tặng bookmark la bàn',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(22,'MS022','Đọc Vị Bất Kỳ Ai (You Can Read Anyone)','David J. Lieberman','NXB Thế Giới',78000,99000,'Tâm lý học',17,4.7,1880,'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=500','Nắm bắt tâm lý, giải mã ngôn ngữ cơ thể và suy nghĩ của đối phương chỉ trong vài phút giao tiếp.','Ưu đãi độc giả trẻ',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(23,'MS023','Vũ Trụ Trong Vỏ Hạt Dẻ (The Universe in a Nutshell)','Stephen Hawking','NXB Trẻ',155000,195000,'Khoa học',0,4.8,1120,'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=500','Khám phá những biên giới kỳ diệu của vật lý lý thuyết: thuyết tương đối, lỗ đen và lý thuyết siêu dây.','Tạm hết hàng trong kho',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(24,'MS024','Rừng Na Uy (Norwegian Wood)','Haruki Murakami','NXB Hội Nhà Văn',110000,140000,'Văn học',21,4.8,3800,'https://images.unsplash.com/photo-1518770660439-4636190af475?w=500','Tác phẩm lừng danh Nhật Bản khắc họa nỗi cô đơn và sự chới với của tuổi trẻ giữa mất mát và trưởng thành.','Tặng kèm bọc sách chuyên dụng',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(25,'8935278601425','Tháo Dây Oan Trái - Nghệ Thuật Chuyển Hóa Cảm Xúc','Thích Nhật Từ','Saigon Books',89000,89000,'Tâm Lý - Kỹ Năng Sống',25,5,486,'/images/thao-day-oan-trai.jpg','Khi nhắc đến nghiệp, chúng ta sẽ nghĩ đến ba yếu tố tạo thành là tâm, khẩu và thân. Nghiệp từ tâm là thứ quyết định quả báo sau này, vì khi một hành động xấu tạo ra do vô tình chứ không hữu ý thì rất dễ được thông cảm và tha thứ. Tâm nghiệp xuất phát từ cảm xúc của con người. Ví như, khi có cảm xúc tích cực, yêu thương ai đó, chúng ta sẽ dễ dàng tạo ra những hành động tốt đẹp dành cho họ. Ngược lại, khi có cảm xúc tiêu cực, thù ghét, chúng ta lại dễ sinh sân hận mà tạo ra những hành vi gây thương tổn cho họ. Tam đắm, si mê và sân hận là những xúc cảm tiêu cực mà có lẽ bất kỳ ai trong chúng ta cũng đều có – đơn giản vì chúng ta vẫn còn là người phàm. Đây cũng là tiền đề dẫn đến những oan trái, khổ đau trong cuộc đời nếu tự thân chúng ta không biết hóa giải, đoạn trừ. Điều này cũng có nghĩa: Muốn đạt được đến cảm giác thanh thản, bình an, muốn chạm chân đến một bình nguyên tươi mát thì việc chuyển hóa những cảm xúc tiêu cực thành tích cực là yếu tố cần thiết nhất đối với mỗi con người. Tháo dây oan trái tập hợp những bài giảng của Thượng tọa Thích Nhật Từ, được điều chỉnh thành một tập sách chuyên sâu về đề tài chuyển hóa cảm xúc – nhất là chuyển hóa sân hận – như một món quà gửi tặng cho độc giả. Hy vọng cuốn sách này sẽ có giá trị với độc giả trên con đường tu sửa để giữ được hạnh phúc dài lâu cho chính mình và những người xung quanh!','Sản phẩm 100% chính hãng - Freeship từ 250k',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(26,'8935278601426','Những Cô Gái Mất Tích','Megan Miranda','NXB Hội Nhà Văn',158000,158000,'Văn học',0,4.8,142,'/images/featured-1.jpg','Cuốn tiểu thuyết trinh thám tâm lý đầy kịch tính của Megan Miranda về sự mất tích bí ẩn của những cô gái trẻ trong thị trấn nhỏ.','Tạm hết hàng',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(27,'8935278601427','Mexico Kỳ Án','Robert Kerner','NXB Công An Nhân Dân',119000,119000,'Trinh thám',18,4.7,98,'/images/featured-2.jpg','Vụ án bí ẩn ly kỳ kéo dài hàng thập kỷ tại đất nước Mexico với những tình tiết cân não và bất ngờ đến phút cuối.','Tặng bookmark độc quyền',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(28,'8935278601428','Mệt Mỏi Không Phải Do Làm Việc Nhiều Mà Do Phương Pháp','Nhiều tác giả','Saigon Books',88200,98000,'Tâm Lý - Kỹ Năng Sống',30,4.9,215,'/images/featured-3.jpg','Phương pháp quản lý năng lượng và thời gian thông minh để bạn làm việc nhẹ nhàng, hiệu quả và không bị quá tải.','Giảm 10% hôm nay',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(29,'8935278601429','Để Trở Thành Người Thú Vị','Jessica Hagy','NXB Trẻ',103500,115000,'Tâm Lý - Kỹ Năng Sống',22,4.8,310,'/images/featured-4.jpg','10 bước khám phá bản thân, bước ra khỏi vùng an toàn để sống một cuộc đời đầy cảm hứng và màu sắc thú vị.','Giảm 10% hôm nay',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(30,'8935278601430','Gia Đình - Tranh Đấu Hay Buông Xuôi?','Thích Nhật Từ','Saigon Books',89000,89000,'Tâm Lý - Kỹ Năng Sống',20,4.9,178,'/images/related-1.jpg','Nghệ thuật xây dựng và gìn giữ hạnh phúc gia đình dựa trên sự thấu hiểu, yêu thương và tha thứ của Thượng tọa Thích Nhật Từ.','Tặng kèm bookmark Saigon Books',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(31,'8935278601431','Hạt Giống Tâm Hồn - Tập 16: Tìm Lại Bình Yên','Nhiều tác giả','First News - Trí Việt',76000,76000,'Tâm Lý - Kỹ Năng Sống',45,4.9,520,'/images/related-2.jpg','Những câu chuyện nuôi dưỡng tâm hồn, giúp người đọc tìm lại sự bình yên trong tâm trí giữa bộn bề lo toan của cuộc sống.','Tặng kèm postcard thông điệp',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(32,'8935278601432','Hạt Giống Tâm Hồn - Tập 14: Góc Nhìn Diệu Kỳ Của Cuộc Sống','Nhiều tác giả','First News - Trí Việt',76000,76000,'Tâm Lý - Kỹ Năng Sống',35,4.8,412,'/images/related-3.jpg','Tập hợp những câu chuyện giàu tính nhân văn về góc nhìn lạc quan, sự biết ơn và niềm tin vào những điều kỳ diệu quanh ta.','Tặng kèm postcard thông điệp',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(33,'8935278601433','Hạt Giống Tâm Hồn - Tập 11: Những Trải Nghiệm Cuộc Sống','Nhiều tác giả','First News - Trí Việt',76000,76000,'Tâm Lý - Kỹ Năng Sống',28,4.8,389,'/images/related-4.jpg','Chia sẻ chân thực về những va vấp, trải nghiệm và bài học quý giá trên hành trình trưởng thành của mỗi con người.','Tặng kèm postcard thông điệp',0,'2026-09-30 01:48:51',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(35,'MS21526','Thế giới Khủng Long- Truyện dài','Nguyễn Thị Oanh','NXB Văn Học',129000,250000,'Truyện tranh',30,5,0,'https://cdn.hstatic.net/products/200001055148/doraemon-tuyen-tap-tranh-truyen-mau-tap-3_d8de01da1a1643cfbfc3c7338cb101e8.jpg','Sách mang đến những cuộc phiêu lưu của nhóm bạn Nobita với chú mèo máy Doremon đến từ tương lai. Hãy cùng khám phá chuyến đi đầy thách thức và những điều kì bí ở thế giới khủng long nhé','Sản phẩm chính hãng Bookora',0,'2026-09-30 04:05:21',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN'),(36,'O9125','Từ điển của Oanhh','Nguyễn Thị Oanh','NXB Văn Học',199000,1990000,'Tâm lý học',10,5,0,'/uploads/books/book_cover_1795247317113.png','Cuốn sách nói về các háioeewiuewuhjd','Sản phẩm chính hãng Bookora',0,'2026-11-21 07:48:59',2024,250,350,'21 x 13.5 x 1.2 cm','Bìa Mềm','DANG_KINH_DOAN');
+/*!40000 ALTER TABLE `books` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `categories`
+--
+
+DROP TABLE IF EXISTS `categories`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `categories` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(50) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `description` varchar(500) DEFAULT NULL,
+  `status` varchar(20) DEFAULT 'ACTIVE',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code` (`code`),
+  UNIQUE KEY `name` (`name`)
+) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `categories`
+--
+
+LOCK TABLES `categories` WRITE;
+/*!40000 ALTER TABLE `categories` DISABLE KEYS */;
+INSERT INTO `categories` VALUES (1,'DM001','Văn học','Tiểu thuyết, truyện ngắn và các tác phẩm văn học trong nước và quốc tế kinh điển','ACTIVE','2026-09-30 10:36:25'),(2,'DM002','Kỹ năng sống chốn văn phòng','Sách rèn luyện bản thân, phát triển tư duy, giao tiếp và kỹ năng làm chủ cuộc sống','ACTIVE','2026-09-30 10:36:25'),(3,'DM003','Công nghệ','Cẩm nang lập trình, kiến trúc phần mềm, khoa học dữ liệu & công nghệ mới','ACTIVE','2026-09-30 10:36:25'),(4,'DM004','Tâm lý học','Khám phá hành vi, tư duy và nhận thức con người qua góc nhìn khoa học tâm lý','ACTIVE','2026-09-30 10:36:25'),(5,'DM005','Kinh tế','Quản trị kinh doanh, tư duy tài chính, làm giàu và khởi nghiệp tinh gọn','ACTIVE','2026-09-30 10:36:25'),(6,'DM006','Tâm linh & Đời sống','Sách nuôi dưỡng tâm hồn, thức tỉnh tâm thức và nghệ thuật chuyển hóa cảm xúc','ACTIVE','2026-09-30 10:36:25'),(7,'DM007','Khoa học','Khám phá tri thức vũ trụ, lịch sử loài người và khoa học tự nhiên','ACTIVE','2026-09-30 10:36:25'),(8,'DM008','Trinh thám','Tiểu thuyết trinh thám, vụ án bí ẩn và hình sự kịch tính','ACTIVE','2026-09-30 10:36:25'),(13,'DM010','Truyện tranh','Thể loại truyện tranh khám phá và những kỉ niệm của tuổi thơ','ACTIVE','2026-10-02 04:59:22');
+/*!40000 ALTER TABLE `categories` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `chatbot_hoi_thoai`
+--
+
+DROP TABLE IF EXISTS `chatbot_hoi_thoai`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `chatbot_hoi_thoai` (
+  `HoiThoaiID` int(11) NOT NULL AUTO_INCREMENT,
+  `KhachHangID` int(11) DEFAULT NULL,
+  `session_code` varchar(100) DEFAULT NULL,
+  `guest_id` varchar(100) DEFAULT NULL,
+  `ThoiGianBatDau` datetime DEFAULT current_timestamp(),
+  `TrangThai` varchar(20) DEFAULT 'DANG_HOAT_DONG',
+  `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`HoiThoaiID`),
+  KEY `chatbot_hoi_thoai_ibfk_1` (`KhachHangID`),
+  KEY `idx_cb_session_code` (`session_code`),
+  KEY `idx_cb_guest_id` (`guest_id`),
+  CONSTRAINT `chatbot_hoi_thoai_ibfk_1` FOREIGN KEY (`KhachHangID`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=35 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `chatbot_hoi_thoai`
+--
+
+LOCK TABLES `chatbot_hoi_thoai` WRITE;
+/*!40000 ALTER TABLE `chatbot_hoi_thoai` DISABLE KEYS */;
+INSERT INTO `chatbot_hoi_thoai` VALUES (1,2,NULL,NULL,'2026-10-10 09:15:00','HOAN_THANH','2026-11-22 10:23:40'),(2,3,NULL,NULL,'2026-10-11 14:30:00','DANG_HOAT_DONG','2026-11-22 10:23:40'),(3,2,NULL,NULL,'2026-10-16 22:19:24','DANG_HOAT_DONG','2026-11-22 10:23:40'),(4,5,'SES_USR_5_4',NULL,'2026-10-17 06:35:49','DANG_HOAT_DONG','2026-11-23 21:20:00'),(5,NULL,'SES_GST_295eda5a_1795321689636','test_guest_ceff7ee4-800c-42ac-8023-99d0ffc3ae2d','2026-11-22 11:28:09','DANG_HOAT_DONG','2026-11-22 11:28:12'),(6,NULL,'SES_GST_1364617c_1795321799384','test_guest_ab8a8396-4b08-4f47-b629-a4085a74bb88','2026-11-22 11:29:59','DANG_HOAT_DONG','2026-11-22 11:30:02'),(7,NULL,'SES_GST_404ad848_1795321817531','test_guest_context_21b220a0-edab-4dd9-9eea-dc19a40270f8','2026-11-22 11:30:17','DANG_HOAT_DONG','2026-11-22 11:30:21'),(8,NULL,'SES_GST_20660089_1795322363510','guest_1795322363498_43x7nzwi','2026-11-22 11:39:23','DANG_HOAT_DONG','2026-11-23 16:50:53'),(9,NULL,'SES_GST_1f78aa7d_1795322771222','test_user_query_94834be2-e041-4702-b81c-efb8cc249a0e','2026-11-22 11:46:11','DANG_HOAT_DONG','2026-11-22 11:46:15'),(10,1,'SES_USR_1_1795407403486',NULL,'2026-11-23 11:16:43','DANG_HOAT_DONG','2026-11-23 11:16:43'),(11,NULL,'SES_GST_fa8d15c7_1795427329589','test-guest-123','2026-11-23 16:48:49','DANG_HOAT_DONG','2026-11-23 16:48:49'),(12,NULL,'SES_GST_02c0159d_1795427384145','test-guest-case4','2026-11-23 16:49:44','DANG_HOAT_DONG','2026-11-23 16:49:46'),(13,NULL,'SES_GST_f3b6748b_1795427599609','test-tester-001','2026-11-23 16:53:19','DANG_HOAT_DONG','2026-11-23 16:53:22'),(14,NULL,'SES_GST_de9c8c14_1795427618353','test-tester-002','2026-11-23 16:53:38','DANG_HOAT_DONG','2026-11-23 16:53:39'),(15,NULL,'SES_GST_51e131cf_1795428439476','gst_1795428439471_b2ea5f9b','2026-11-23 17:07:19','DANG_HOAT_DONG','2026-11-23 17:07:19'),(16,NULL,'SES_GST_fb71271d_1795428439587','gst_1795428439587_9390a5d7','2026-11-23 17:07:19','DANG_HOAT_DONG','2026-11-23 17:07:19'),(17,NULL,'SES_GST_e310494d_1795428439722','gst_1795428439722_f70ed1b3','2026-11-23 17:07:19','DANG_HOAT_DONG','2026-11-23 17:07:19'),(18,NULL,'SES_GST_4f0feb98_1795428439760','gst_1795428439760_a7aabf0b','2026-11-23 17:07:19','DANG_HOAT_DONG','2026-11-23 17:07:20'),(19,NULL,'SES_GST_9b1d55c6_1795428440925','gst_1795428440925_140d6875','2026-11-23 17:07:20','DANG_HOAT_DONG','2026-11-23 17:07:22'),(20,NULL,'SES_GST_8966b87d_1795428607150','gst_1795428607145_4cc12311','2026-11-23 17:10:07','DANG_HOAT_DONG','2026-11-23 17:10:07'),(21,NULL,'SES_GST_6d94062e_1795428607229','gst_1795428607229_fd339c6b','2026-11-23 17:10:07','DANG_HOAT_DONG','2026-11-23 17:10:07'),(22,NULL,'SES_GST_064995bd_1795428607317','gst_1795428607317_1b9a7caf','2026-11-23 17:10:07','DANG_HOAT_DONG','2026-11-23 17:10:07'),(23,NULL,'SES_GST_45739a9b_1795428607351','gst_1795428607351_36f5a547','2026-11-23 17:10:07','DANG_HOAT_DONG','2026-11-23 17:10:08'),(24,NULL,'SES_GST_003d0251_1795428609008','gst_1795428609007_fa2e6a21','2026-11-23 17:10:09','DANG_HOAT_DONG','2026-11-23 17:10:10'),(25,NULL,'SES_GST_1af4867f_1795430583286','gst_1795430583282_39f1f533','2026-11-23 17:43:03','DANG_HOAT_DONG','2026-11-23 17:43:03'),(26,NULL,'SES_GST_0be2b4de_1795430583345','gst_1795430583345_c6fc8503','2026-11-23 17:43:03','DANG_HOAT_DONG','2026-11-23 17:43:03'),(27,NULL,'SES_GST_981a6a74_1795430583414','gst_1795430583413_b341cb5a','2026-11-23 17:43:03','DANG_HOAT_DONG','2026-11-23 17:43:03'),(28,NULL,'SES_GST_4349fce4_1795430583439','gst_1795430583439_ef8343c0','2026-11-23 17:43:03','DANG_HOAT_DONG','2026-11-23 17:43:05'),(29,NULL,'SES_GST_5fbf405f_1795430585177','gst_1795430585177_eded419c','2026-11-23 17:43:05','DANG_HOAT_DONG','2026-11-23 17:43:06'),(30,NULL,'SES_GST_10ab6170_1795435163671','gst_1795435163671_6a030553','2026-11-23 18:59:23','DANG_HOAT_DONG','2026-11-23 18:59:23'),(31,NULL,'SES_GST_6b86d921_1795435163713','gst_1795435163713_b0fe377f','2026-11-23 18:59:23','DANG_HOAT_DONG','2026-11-23 18:59:23'),(32,NULL,'SES_GST_fa171612_1795435163753','gst_1795435163753_c8952913','2026-11-23 18:59:23','DANG_HOAT_DONG','2026-11-23 18:59:23'),(33,NULL,'SES_GST_5956167d_1795435163773','gst_1795435163772_58f1e76f','2026-11-23 18:59:23','DANG_HOAT_DONG','2026-11-23 18:59:25'),(34,NULL,'SES_GST_0c377824_1795435165683','gst_1795435165683_2165ed9e','2026-11-23 18:59:25','DANG_HOAT_DONG','2026-11-23 18:59:30');
+/*!40000 ALTER TABLE `chatbot_hoi_thoai` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `chatbot_noi_dung`
+--
+
+DROP TABLE IF EXISTS `chatbot_noi_dung`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `chatbot_noi_dung` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `category_type` varchar(50) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `content` text NOT NULL,
+  `keywords` varchar(500) DEFAULT NULL,
+  `status` varchar(20) DEFAULT 'ACTIVE',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `chatbot_noi_dung`
+--
+
+LOCK TABLES `chatbot_noi_dung` WRITE;
+/*!40000 ALTER TABLE `chatbot_noi_dung` DISABLE KEYS */;
+INSERT INTO `chatbot_noi_dung` VALUES (1,'CHINH_SACH_MUA_HANG','Quy tr?nh v? ?i?u ki?n ??t h?ng s?ch','Qu? kh?ch c? th? ch?n s?ch, th?m v?o gi? h?ng, ch?n ??a ch? nh?n h?ng v? ph??ng th?c thanh to?n ?? ho?n t?t ??n h?ng. Bookora ti?p nh?n ??n h?ng 24/7 tr?n ph?m vi to?n qu?c.','mua h?ng, quy tr?nh ??t h?ng, l?m sao ??t s?ch, h??ng d?n mua s?ch','ACTIVE','2026-10-13 13:38:20','2026-10-13 13:38:20'),(2,'CHINH_SACH_THANH_TOAN','Ph??ng th?c thanh to?n h? tr?','Bookora h? tr? 2 ph??ng th?c thanh to?n: 1) Thanh to?n ti?n m?t khi nh?n h?ng (COD). 2) Thanh to?n tr?c tuy?n chuy?n kho?n ng?n h?ng nhanh VietQR/MoMo 24/7 ho?n to?n kh?ng m?t ph?.','thanh to?n, cod, chuy?n kho?n, vietqr, momo, ti?n m?t','ACTIVE','2026-10-13 13:38:20','2026-10-13 13:38:20'),(3,'CHINH_SACH_GIAO_HANG','Ph?m vi, th?i gian v? ph? v?n chuy?n','Ph?m vi giao h?ng: To?n qu?c. Ph? giao h?ng ti?u chu?n l? 30.000?. ??n h?ng t? 250.000? ???c MI?N PH? V?N CHUY?N to?n qu?c. Th?i gian giao h?ng t? 1 - 3 ng?y l?m vi?c.','giao h?ng, ph? ship, bao l?u nh?n ???c, mi?n ph? v?n chuy?n, freeship','ACTIVE','2026-10-13 13:38:20','2026-10-13 13:38:20'),(4,'CAU_HOI_THUONG_GAP','Ch?nh s?ch ??i tr? v? ho?n ti?n','Kh?ch h?ng ???c quy?n y?u c?u ??i tr? s?ch trong v?ng 7 ng?y k? t? khi nh?n h?ng n?u s?ch c? l?i k? thu?t (r?ch b?a, thi?u trang, r?ch h?ng do v?n chuy?n). Li?n h? hotline 0988123456 ?? ???c h? tr?.','??i tr?, ho?n ti?n, r?ch s?ch, s?ch l?i, ch?nh s?ch tr? h?ng','ACTIVE','2026-10-13 13:38:20','2026-10-13 13:38:20'),(5,'THONG_TIN_SACH','Gi?i thi?u danh m?c s?ch b?n ch?y & khuy?n m?i','Bookora s? h?u b? s?u t?p s?ch phong ph? g?m c?c th? lo?i: V?n h?c, K? n?ng s?ng, C?ng ngh? & AI, Kinh t?, T?m l? h?c. Nhi?u ch??ng tr?nh ?u ??i gi?m ??n 25% k?m qu? t?ng bookmark ??c quy?n.','s?ch b?n ch?y, danh m?c s?ch, ?u ??i s?ch, gi?m gi? s?ch, th? lo?i s?ch','ACTIVE','2026-10-13 13:38:20','2026-10-13 13:38:20');
+/*!40000 ALTER TABLE `chatbot_noi_dung` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `chatbot_tin_nhan`
+--
+
+DROP TABLE IF EXISTS `chatbot_tin_nhan`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `chatbot_tin_nhan` (
+  `TinNhanID` int(11) NOT NULL AUTO_INCREMENT,
+  `NoiDung` text NOT NULL,
+  `NguoiGui` varchar(20) NOT NULL,
+  `ThoiGian` datetime DEFAULT current_timestamp(),
+  `HoiThoaiID` int(11) NOT NULL,
+  `KhachHangID` int(11) DEFAULT NULL,
+  PRIMARY KEY (`TinNhanID`),
+  KEY `HoiThoaiID` (`HoiThoaiID`),
+  KEY `chatbot_tin_nhan_ibfk_2` (`KhachHangID`),
+  CONSTRAINT `chatbot_tin_nhan_ibfk_1` FOREIGN KEY (`HoiThoaiID`) REFERENCES `chatbot_hoi_thoai` (`HoiThoaiID`) ON DELETE CASCADE,
+  CONSTRAINT `chatbot_tin_nhan_ibfk_2` FOREIGN KEY (`KhachHangID`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=107 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `chatbot_tin_nhan`
+--
+
+LOCK TABLES `chatbot_tin_nhan` WRITE;
+/*!40000 ALTER TABLE `chatbot_tin_nhan` DISABLE KEYS */;
+INSERT INTO `chatbot_tin_nhan` VALUES (1,'Xin chào, shop có sách Nhà Giả Kim không?','KHACH_HANG','2026-10-10 09:15:02',1,2),(2,'Chào bạn! Bookora hiện có sẵn sách Nhà Giả Kim với giá 79.000đ và đang được ưu đãi giảm 20% tặng kèm bookmark bạn nhé!','CHATBOT','2026-10-10 09:15:05',1,2),(3,'Shop giao hàng bao lâu thì tới Hà Nội ạ?','KHACH_HANG','2026-10-10 09:15:40',1,2),(4,'Đơn hàng giao tới Hà Nội thường mất từ 1 - 3 ngày làm việc. Đơn từ 250.000đ được miễn phí vận chuyển toàn quốc bạn nhé!','CHATBOT','2026-10-10 09:15:43',1,2),(5,'Tư vấn giúp tôi sách học lập trình cho người mới bắt đầu','KHACH_HANG','2026-10-11 14:30:10',2,3),(6,'Dạ chào bạn! Để bắt đầu học lập trình, bạn có thể tham khảo cuốn \"Clean Code\" hoặc \"The Pragmatic Programmer\" trên kệ sách Công nghệ của Bookora nhé!','CHATBOT','2026-10-11 14:30:15',2,3),(7,'hãy cho tôi xin thông tin khuyến mãi của cửa hàng','KHACH_HANG','2026-10-16 22:19:25',3,2),(8,'Cảm ơn bạn đã nhắn tin cho Bookora! Tôi là Trợ lý AI, tôi có thể giải đáp thắc mắc về chính sách mua hàng, thanh toán, giao hàng hoặc tìm kiếm các tựa sách phù hợp nhất với nhu cầu của bạn.','CHATBOT','2026-10-16 22:19:25',3,2),(9,'Xin chào bạn! Tôi là **Trợ lý AI Bookora** 📚.\n\nTôi có thể giúp bạn:\n- Tìm kiếm sách theo sở thích và tâm trạng\n- Giải đáp chính sách giao hàng, đổi trả và ưu đãi\n- Gợi ý những cuốn sách bán chạy nhất hôm nay!','CHATBOT','2026-10-17 06:32:37',3,2),(10,'BBan co sach ve lap trinh khong?','KHACH_HANG','2026-10-17 06:34:44',3,2),(11,'Chào bạn, **Bookora** hiện có sẵn các tựa sách kinh điển về lập trình và công nghệ thông tin dành cho bạn:\n\n- **Clean Code: A Handbook of Agile Software Craftsmanship** - Cẩm nang rèn luyện kỹ năng viết mã nguồn sạch sẽ, dễ bảo trì cho mọi lập trình viên (285.000đ).\n- **The Pragmatic Programmer: 20th Anniversary Edition** - Bí quyết nâng tầm tư duy từ thợ code thành kỹ sư phần mềm chuyên nghiệp (310.000đ).\n- **Thiết Kế Giải Thuật & Cấu Trúc Dữ Liệu** - Giáo trình nền tảng toàn diện về cấu trúc dữ liệu và giải thuật (320.000đ).\n\nBạn đang muốn tìm sách học nền tảng thuật toán hay nâng cao kỹ năng viết code để mình tư vấn chi tiết hơn nhé!','CHATBOT','2026-10-17 06:34:44',3,2),(12,'cho tôi biết chương trình khuyễn mãi hiện có','KHACH_HANG','2026-10-17 06:35:49',4,5),(13,'Chào bạn, hiện tại **Bookora** đang có các chương trình khuyến mãi hấp dẫn sau:\n\n- **Ưu đãi giảm giá đến 25%** áp dụng cho nhiều tựa sách chọn lọc, tặng kèm **bookmark độc quyền**.\n- **Miễn phí vận chuyển toàn quốc** cho tất cả đơn hàng có giá trị từ **250.000đ** trở lên.\n\nBạn đang quan tâm đến thể loại sách nào để Bookora gợi ý cụ thể hơn nhé!','CHATBOT','2026-10-17 06:35:49',4,5),(14,'hãy gợi ý sách kinh dị','KHACH_HANG','2026-10-24 17:06:02',4,5),(15,'Cảm ơn bạn đã nhắn tin cho Bookora! Tôi là Trợ lý AI, tôi có thể giải đáp thắc mắc về chính sách mua hàng, thanh toán, giao hàng hoặc tìm kiếm các tựa sách phù hợp nhất với nhu cầu của bạn.','CHATBOT','2026-10-24 17:06:02',4,5),(16,'có những chương trình khuyến mãi gì','KHACH_HANG','2026-10-24 17:06:51',4,5),(17,'Cảm ơn bạn đã nhắn tin cho Bookora! Tôi là Trợ lý AI, tôi có thể giải đáp thắc mắc về chính sách mua hàng, thanh toán, giao hàng hoặc tìm kiếm các tựa sách phù hợp nhất với nhu cầu của bạn.','CHATBOT','2026-10-24 17:06:51',4,5),(18,'Gợi ý sách cho tôi với từ khóa: balala','KHACH_HANG','2026-11-21 14:27:28',4,5),(19,'Cảm ơn bạn đã nhắn tin cho Bookora! Tôi là Trợ lý AI, tôi có thể giải đáp thắc mắc về chính sách mua hàng, thanh toán, giao hàng hoặc tìm kiếm các tựa sách phù hợp nhất với nhu cầu của bạn.','CHATBOT','2026-11-21 14:27:28',4,5),(20,'Tìm sách của Haruki Murakami xem có không','KHACH_HANG','2026-11-22 11:28:09',5,NULL),(21,'Chào bạn, tại Nhà sách Bookora hiện đang có sẵn cuốn tiểu thuyết nổi tiếng **Rừng Na Uy** của tác giả Haruki Murakami. \n\nBạn có thể tham khảo thông tin chi tiết:\n- **Rừng Na Uy** (NXB Hội Nhà Văn): Khắc họa nỗi cô đơn và sự chới với của tuổi trẻ. Sách đang có giá ưu đãi **110.000đ** (giá gốc 140.000đ) và hiện vẫn còn hàng.','CHATBOT','2026-11-22 11:28:11',5,NULL),(22,'Cho tôi hỏi sách Nhà Giả Kim còn hàng không và giá bao nhiêu?','KHACH_HANG','2026-11-22 11:28:11',5,NULL),(23,'Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!','CHATBOT','2026-11-22 11:28:12',5,NULL),(24,'Tìm sách của Haruki Murakami xem có không','KHACH_HANG','2026-11-22 11:29:59',6,NULL),(25,'Chào bạn, tại Nhà sách Bookora hiện đang có tác phẩm của tác giả Haruki Murakami:\n\n- **Rừng Na Uy (Norwegian Wood)**: Cuốn sách khắc họa nỗi cô đơn và sự chới với của tuổi trẻ giữa mất mát, hiện đang có giá bán **110.000đ** (giá gốc 140.000đ) và còn hàng tại hệ thống. \n\nBạn có muốn thêm cuốn sách này vào giỏ hàng không ạ?','CHATBOT','2026-11-22 11:30:01',6,NULL),(26,'Cho tôi hỏi sách Nhà Giả Kim còn hàng không và giá bao nhiêu?','KHACH_HANG','2026-11-22 11:30:01',6,NULL),(27,'Chào bạn, cuốn **Nhà Giả Kim (The Alchemist)** tại Nhà sách Bookora hiện vẫn **còn hàng** (còn 19 cuốn) với giá bán ưu đãi là **79.000đ** (giá gốc 99.000đ). \n\nBạn có muốn đặt mua cuốn sách này luôn không ạ?','CHATBOT','2026-11-22 11:30:02',6,NULL),(28,'Tìm giúp tôi sách của tác giả Lev Tolstoy','KHACH_HANG','2026-11-22 11:30:17',7,NULL),(29,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-22 11:30:17',7,NULL),(30,'Tôi muốn tìm sách của Nguyễn Nhật Ánh','KHACH_HANG','2026-11-22 11:30:17',7,NULL),(31,'Chào bạn, tại Nhà sách Bookora hiện có cuốn sách rất nổi tiếng của tác giả Nguyễn Nhật Ánh:\n\n* **Mắt Biếc**: Mối tình si ngốc nghếch, trong sáng nhưng da diết của Ngạn dành cho cô bạn thời thơ ấu (Giá bán: **72.000đ**, còn hàng).\n\nBạn có muốn thêm cuốn sách này vào giỏ hàng luôn không ạ?','CHATBOT','2026-11-22 11:30:19',7,NULL),(32,'Có cuốn nào dưới 100 nghìn không?','KHACH_HANG','2026-11-22 11:30:19',7,NULL),(33,'Chào bạn, trong danh sách sách của tác giả Nguyễn Nhật Ánh dưới 100.000đ, Bookora hiện có cuốn:\n\n* **Mắt Biếc**: Mối tình si trong sáng và da diết của Ngạn (Giá bán: **72.000đ**, còn hàng).\n\nBạn có muốn đặt mua cuốn sách này luôn không ạ?','CHATBOT','2026-11-22 11:30:21',7,NULL),(34,'sách nhí nha nhí nhố','KHACH_HANG','2026-11-22 11:39:52',4,5),(35,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-22 11:39:52',4,5),(36,'hãy cho toi thông tin của các sách dưới 100 nghìn','KHACH_HANG','2026-11-22 11:40:11',4,5),(37,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-22 11:40:11',4,5),(38,'Sách nào đang bán chạy nhất','KHACH_HANG','2026-11-22 11:40:33',4,5),(39,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-22 11:40:33',4,5),(40,'hãy cho toi thông tin của các sách dưới 100 nghìn','KHACH_HANG','2026-11-22 11:46:11',9,NULL),(41,'Chào bạn, tại Nhà sách Bookora hiện có rất nhiều tựa sách hay có giá dưới 100.000đ mà bạn có thể tham khảo:\n\n* **Nhà Giả Kim**: Hành trình theo đuổi ước mơ của chàng chăn cừu Santiago, giá **79.000đ**.\n* **Đắc Nhân Tâm**: Nghệ thuật thu phục lòng người và giao tiếp đỉnh cao, giá **88.000đ**.\n* **Cha Giàu Cha Nghèo**: Bài học về tư duy tài chính độc lập, giá **95.000đ**.\n* **Cây Cam Ngọt Của Tôi**: Câu chuyện cảm động về tuổi thơ của cậu bé Zezé, giá **82.000đ**.\n* **Hoàng Tử Bé**: Kiệt tác văn học mang thông điệp triết lý sâu sắc, giá **65.000đ**.\n* **Dám Bị Ghét**: Đối thoại triết học giúp tìm thấy tự do và dũng khí sống thật, giá **98.000đ**.\n* **Mắt Biếc**: Mối tình si trong sáng nhưng da diết của Ngạn, giá **72.000đ**.\n* **7 Thói Quen Của Bạn Trẻ Thành Đạt**: Cẩm nang rèn luyện nhân cách cho thanh thiếu niên, giá **95.000đ**.\n* **Đọc Vị Bất Kỳ Ai**: Nắm bắt tâm lý và ngôn ngữ cơ thể đối phương, giá **78.000đ**.\n* **Tháo Dây Oan Trái - Nghệ Thuật Chuyển Hóa Cảm Xúc**: Bí quyết chuyển hóa cảm xúc tiêu cực để tìm bình an, giá **89.000đ**.\n\nBạn muốn chọn cuốn sách nào để Bookora hỗ trợ lên đơn hàng nhé?','CHATBOT','2026-11-22 11:46:13',9,NULL),(42,'Sách nào đang bán chạy nhất','KHACH_HANG','2026-11-22 11:46:13',9,NULL),(43,'Chào bạn, tại Nhà sách Bookora, các tựa sách thuộc danh mục kinh điển và phát triển bản thân đang rất được độc giả yêu thích và bán chạy:\n\n* **Đắc Nhân Tâm**: Nghệ thuật thu phục lòng người đỉnh cao với **34 cuốn** đang sẵn kho.\n* **Cha Giàu Cha Nghèo**: Cuốn sách kinh điển về tư duy tài chính với **42 cuốn** sẵn sàng phục vụ bạn.\n* **Nhà Giả Kim**: Hành trình theo đuổi ước mơ kỳ diệu với **19 cuốn** tại cửa hàng.\n\nBạn muốn Bookora tư vấn thêm chi tiết hay hỗ trợ lên đơn cuốn nào không ạ?','CHATBOT','2026-11-22 11:46:15',9,NULL),(44,'Tìm giúp tôi sách của Lev Tolstoy','KHACH_HANG','2026-11-22 11:46:15',9,NULL),(45,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-22 11:46:15',9,NULL),(46,'sách nào đang bán chạy nhất','KHACH_HANG','2026-11-22 11:47:52',8,NULL),(47,'Chào bạn, tại Nhà sách Bookora, các tựa sách đang rất được độc giả yêu thích và bán chạy bao gồm:\n\n* **Đắc Nhân Tâm**: Cuốn sách gối đầu giường về nghệ thuật thu phục lòng người và giao tiếp đỉnh cao.\n* **Nhà Giả Kim**: Hành trình theo đuổi ước mơ đầy cảm hứng của chàng chăn cừu Santiago.\n* **Cha Giàu Cha Nghèo**: Tác phẩm kinh điển giúp thay đổi tư duy tài chính và quản lý tiền bạc.\n\nBạn có muốn Bookora tư vấn chi tiết hơn về cuốn nào trong số này không?','CHATBOT','2026-11-22 11:47:54',8,NULL),(48,'sách nào có giá rẻ nhất','KHACH_HANG','2026-11-22 11:48:14',8,NULL),(49,'Chào bạn, tại Nhà sách Bookora, cuốn sách có giá bán rẻ nhất hiện nay là:\n\n* **Hoàng Tử Bé**: Kiệt tác văn học mang thông điệp triết lý sâu sắc, hiện có giá ưu đãi chỉ **65.000đ** (giá gốc 85.000đ).\n\nBạn có muốn Bookora hỗ trợ đặt mua cuốn sách này hay tham khảo thêm các tựa sách khác không ạ?','CHATBOT','2026-11-22 11:48:15',8,NULL),(50,'hahahshshdgsw','KHACH_HANG','2026-11-23 16:42:53',8,NULL),(51,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-23 16:42:53',8,NULL),(52,'hôm nay thời tiết như thế nào','KHACH_HANG','2026-11-23 16:48:13',8,NULL),(53,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-23 16:48:13',8,NULL),(54,'Nhiệt độ ngoài trời bao nhiêu','KHACH_HANG','2026-11-23 16:48:28',8,NULL),(55,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-23 16:48:28',8,NULL),(56,'Thời tiết hôm nay thế nào?','KHACH_HANG','2026-11-23 16:48:49',11,NULL),(57,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-23 16:48:49',11,NULL),(58,'Tác giả cuốn Nhà Giả Kim đã ăn gì vào bữa sáng ngày 15 tháng 8 năm 1990?','KHACH_HANG','2026-11-23 16:49:44',12,NULL),(59,'Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!','CHATBOT','2026-11-23 16:49:46',12,NULL),(60,'Sách nào có giá rẻ nhất','KHACH_HANG','2026-11-23 16:50:52',8,NULL),(61,'Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!','CHATBOT','2026-11-23 16:50:53',8,NULL),(62,'test trường hợp 3','KHACH_HANG','2026-11-23 16:53:19',13,NULL),(63,'test trường hợp 4','KHACH_HANG','2026-11-23 16:53:19',13,NULL),(64,'Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!','CHATBOT','2026-11-23 16:53:19',13,NULL),(65,'Thời tiết hôm nay thế nào?','KHACH_HANG','2026-11-23 16:53:19',13,NULL),(66,'Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!','CHATBOT','2026-11-23 16:53:21',13,NULL),(67,'Tác giả cuốn Nhà Giả Kim đã ăn gì vào sáng ngày 15 tháng 8 năm 1990?','KHACH_HANG','2026-11-23 16:53:21',13,NULL),(68,'Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!','CHATBOT','2026-11-23 16:53:22',13,NULL),(69,'Tìm sách Harry Potter và hòn đá phù thủy','KHACH_HANG','2026-11-23 16:53:38',14,NULL),(70,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-23 16:53:38',14,NULL),(71,'Tư vấn cho tôi sách về kinh tế','KHACH_HANG','2026-11-23 16:53:38',14,NULL),(72,'Chào bạn, Nhà sách Bookora có một số tựa sách kinh tế rất hay và thiết thực dành cho bạn:\n\n- **Cha Giàu Cha Nghèo** (95.000đ): Bài học về tư duy tài chính độc lập và cách để đồng tiền làm việc cho bạn.\n- **Tâm Lý Học Về Tiền** (136.000đ): Khám phá những cách kỳ lạ mà mọi người nghĩ về tiền bạc và cách quản lý tài chính thông minh.\n- **Khởi Nghiệp Tinh Gọn** (125.000đ): Phương pháp xây dựng và phát triển doanh nghiệp đổi mới sáng tạo trong thời đại biến động.\n\nBạn có muốn tìm hiểu kỹ hơn về cuốn sách nào không?','CHATBOT','2026-11-23 16:53:39',14,NULL),(73,'Tìm sách Harry Potter và Phòng chứa bí mật','KHACH_HANG','2026-11-23 17:07:19',16,NULL),(74,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-23 17:07:19',16,NULL),(75,'test trường hợp 3','KHACH_HANG','2026-11-23 17:07:19',17,NULL),(76,'Thời tiết hôm nay thế nào?','KHACH_HANG','2026-11-23 17:07:19',18,NULL),(77,'Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!','CHATBOT','2026-11-23 17:07:20',18,NULL),(78,'Tư vấn cho tôi sách của Paulo Coelho','KHACH_HANG','2026-11-23 17:07:20',19,NULL),(79,'Chào bạn! Nhà sách Bookora xin gợi ý cuốn sách của tác giả Paulo Coelho hiện có sẵn tại cửa hàng:\n\n- **Nhà Giả Kim (The Alchemist)**: Cuốn sách kinh điển kể về hành trình theo đuổi ước mơ và lắng nghe tiếng gọi của trái tim của chàng chăn cừu Santiago. Sách đang được ưu đãi với giá **79.000đ** (giá gốc 99.000đ) và còn **19 cuốn** trong kho. \n\nBạn có muốn thêm cuốn sách này vào giỏ hàng luôn không ạ?','CHATBOT','2026-11-23 17:07:22',19,NULL),(80,'Tìm sách Harry Potter và Phòng chứa bí mật','KHACH_HANG','2026-11-23 17:10:07',21,NULL),(81,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-23 17:10:07',21,NULL),(82,'test trường hợp 3','KHACH_HANG','2026-11-23 17:10:07',22,NULL),(83,'Thời tiết hôm nay thế nào?','KHACH_HANG','2026-11-23 17:10:07',23,NULL),(84,'Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!','CHATBOT','2026-11-23 17:10:08',23,NULL),(85,'Tư vấn cho tôi sách của Paulo Coelho','KHACH_HANG','2026-11-23 17:10:09',24,NULL),(86,'Chào bạn! Nhà sách Bookora xin gợi ý cuốn sách của tác giả Paulo Coelho hiện có sẵn tại cửa hàng:\n\n- **Nhà Giả Kim (The Alchemist)**: Cuốn sách kinh điển kể về hành trình theo đuổi ước mơ và lắng nghe tiếng gọi của trái tim của chàng chăn cừu Santiago, hiện đang có giá ưu đãi **79.000đ** (giá gốc 99.000đ).\n\nBạn có muốn thêm cuốn sách này vào giỏ hàng luôn không ạ?','CHATBOT','2026-11-23 17:10:10',24,NULL),(87,'Tìm sách Harry Potter và Phòng chứa bí mật','KHACH_HANG','2026-11-23 17:43:03',26,NULL),(88,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-23 17:43:03',26,NULL),(89,'test trường hợp 3','KHACH_HANG','2026-11-23 17:43:03',27,NULL),(90,'Thời tiết hôm nay thế nào?','KHACH_HANG','2026-11-23 17:43:03',28,NULL),(91,'Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!','CHATBOT','2026-11-23 17:43:05',28,NULL),(92,'Tư vấn cho tôi sách của Paulo Coelho','KHACH_HANG','2026-11-23 17:43:05',29,NULL),(93,'Chào bạn! Bookora xin gợi ý cuốn sách nổi tiếng của tác giả **Paulo Coelho** đang có sẵn tại nhà sách:\n\n- **Nhà Giả Kim (The Alchemist)**: Hành trình theo đuổi ước mơ và lắng nghe tiếng gọi trái tim của chàng chăn cừu Santiago, hiện đang có giá ưu đãi **79.000đ** (giá gốc 99.000đ).\n\nBạn có muốn thêm cuốn sách này vào giỏ hàng không ạ?','CHATBOT','2026-11-23 17:43:06',29,NULL),(94,'Tìm sách lập trình công nghệ','KHACH_HANG','2026-11-23 18:55:19',4,5),(95,'Chào bạn! Nhà sách Bookora xin gợi ý một số tựa sách công nghệ và lập trình chất lượng dành cho bạn:\n\n* **Clean Code: A Handbook of Agile Software Craftsmanship**: Cẩm nang kinh điển giúp viết mã nguồn sạch sẽ, dễ bảo trì (Giá: **285.000đ**).\n* **The Pragmatic Programmer: 20th Anniversary Edition**: Nâng tầm kỹ năng từ thợ code thành kỹ sư phần mềm thực thụ (Giá: **310.000đ**).\n* **Clean Architecture: A Craftsman\'s Guide**: Quy tắc vàng về kiến trúc phần mềm bền vững và dễ kiểm thử (Giá: **295.000đ**).\n\nCác đầu sách trên đều đang có sẵn tại hệ thống. Đơn hàng từ 250.000đ sẽ được **miễn phí vận chuyển** toàn quốc nhé ạ!','CHATBOT','2026-11-23 18:55:21',4,5),(96,'hãy cho tôi thông tin của thể loại sách tâm lý học đang có trong cửa hàng','KHACH_HANG','2026-11-23 18:55:53',4,5),(97,'Chào bạn! Nhà sách Bookora xin gửi đến bạn các tựa sách tâm lý học đang có sẵn tại cửa hàng:\n\n* **Tư Duy Nhanh Và Chậm**: Giải thích hai hệ thống thúc đẩy cách chúng ta tư duy và ra quyết định (Giá: **145.000đ**).\n* **Dám Bị Ghét**: Đối thoại triết học giúp bạn tìm thấy tự do và dũng khí sống thật (Giá: **98.000đ**).\n* **Đọc Vị Bất Kỳ Ai**: Nắm bắt tâm lý và giải mã ngôn ngữ cơ thể trong giao tiếp (Giá: **78.000đ**).\n\nBạn có thể thêm sách vào giỏ hàng để được **miễn phí vận chuyển** cho đơn từ 250.000đ nhé ạ!','CHATBOT','2026-11-23 18:55:54',4,5),(98,'Tìm sách Harry Potter và Phòng chứa bí mật','KHACH_HANG','2026-11-23 18:59:23',31,NULL),(99,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-23 18:59:23',31,NULL),(100,'test trường hợp 3','KHACH_HANG','2026-11-23 18:59:23',32,NULL),(101,'Thời tiết hôm nay thế nào?','KHACH_HANG','2026-11-23 18:59:23',33,NULL),(102,'Xin lỗi, hiện tại tôi chưa thể trả lời câu hỏi này. Bạn vui lòng diễn đạt lại nội dung hoặc cung cấp thêm thông tin để tôi hỗ trợ tốt hơn nhé!','CHATBOT','2026-11-23 18:59:25',33,NULL),(103,'Tư vấn cho tôi sách của Paulo Coelho','KHACH_HANG','2026-11-23 18:59:25',34,NULL),(104,'Chào bạn! Tại Nhà sách Bookora, tác giả Paulo Coelho hiện có cuốn sách kinh điển **Nhà Giả Kim** với giá ưu đãi chỉ 79.000đ (giá gốc 99.000đ). \n\nCuốn sách kể về hành trình theo đuổi ước mơ đầy cảm hứng của chàng chăn cừu Santiago, hiện vẫn còn hàng để phục vụ bạn nhé! Bạn có muốn thêm cuốn này vào giỏ hàng không ạ?','CHATBOT','2026-11-23 18:59:30',34,NULL),(105,'tìm sách abcxyz cho tôi','KHACH_HANG','2026-11-23 21:19:59',4,5),(106,'Hiện tại, tôi chưa tìm thấy sách phù hợp với yêu cầu của bạn. Bạn có thể thay đổi từ khóa hoặc cung cấp thêm thông tin để tôi hỗ trợ tìm kiếm chính xác hơn nhé!','CHATBOT','2026-11-23 21:20:00',4,5);
+/*!40000 ALTER TABLE `chatbot_tin_nhan` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `ct_don_hang`
+--
+
+DROP TABLE IF EXISTS `ct_don_hang`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `ct_don_hang` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `order_id` int(11) NOT NULL,
+  `book_id` int(11) NOT NULL,
+  `book_code` varchar(50) NOT NULL,
+  `book_title` varchar(255) NOT NULL,
+  `book_image` varchar(500) DEFAULT NULL,
+  `price` double NOT NULL,
+  `quantity` int(11) NOT NULL,
+  `subtotal` double NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `order_id` (`order_id`),
+  KEY `book_id` (`book_id`),
+  CONSTRAINT `ct_don_hang_ibfk_1` FOREIGN KEY (`order_id`) REFERENCES `don_hang` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ct_don_hang_ibfk_2` FOREIGN KEY (`book_id`) REFERENCES `books` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=80 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `ct_don_hang`
+--
+
+LOCK TABLES `ct_don_hang` WRITE;
+/*!40000 ALTER TABLE `ct_don_hang` DISABLE KEYS */;
+INSERT INTO `ct_don_hang` VALUES (1,101,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,1,79000),(2,101,7,'MS007','Cây Cam Ngọt Của Tôi','https://images.unsplash.com/photo-1495640388908-05fa85288e61?w=500',82000,2,164000),(3,102,3,'MS003','Clean Code: A Handbook of Agile Software Craftsmanship','https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=500',285000,1,285000),(4,103,25,'8935278601425','Tháo Dây Oan Trái - Nghệ Thuật Chuyển Hóa Cảm Xúc','/images/thao-day-oan-trai.jpg',89000,1,89000),(5,104,2,'MS002','Đắc Nhân Tâm (How to Win Friends)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',88000,1,88000),(6,105,6,'MS006','Muôn Kiếp Nhân Sinh (Phần 1 & 2)','https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=500',168000,1,168000),(7,105,2,'MS002','Đắc Nhân Tâm (How to Win Friends)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',88000,1,88000),(8,105,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,1,79000),(9,106,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(10,107,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(11,108,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(12,109,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(13,110,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(14,111,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(15,112,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(16,113,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(17,114,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(18,115,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(19,116,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(20,117,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(21,118,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(22,119,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(23,120,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(24,121,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(25,122,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(26,123,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(27,124,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(28,125,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(29,126,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(30,127,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,2,158000),(31,128,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,1,79000),(32,129,3,'MS003','Clean Code: A Handbook of Agile Software Craftsmanship','https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=500',285000,2,570000),(33,129,1,'MS001','Nhà Giả Kim (The Alchemist)','https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',79000,1,79000),(34,130,4,'MS004','Tư Duy Nhanh Và Chậm (Thinking, Fast and Slow)','https://images.unsplash.com/photo-1541963463532-d68292c34b19?w=500',145000,1,145000),(35,131,2,'MS002','Đắc Nhân Tâm (How to Win Friends)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',88000,3,264000),(36,132,2,'MS002','Đắc Nhân Tâm (How to Win Friends)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',88000,1,88000),(37,133,2,'MS002','Đắc Nhân Tâm (How to Win Friends)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',88000,2,176000),(38,134,2,'MS002','Đắc Nhân Tâm (How to Win Friends)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',88000,3,264000),(39,135,2,'MS002','Đắc Nhân Tâm (How to Win Friends)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',88000,1,88000),(40,136,2,'MS002','Đắc Nhân Tâm (How to Win Friends)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',88000,2,176000),(41,137,2,'MS002','Đắc Nhân Tâm (How to Win Friends)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',88000,1,88000),(42,138,7,'MS007','Cây Cam Ngọt Của Tôi','https://images.unsplash.com/photo-1495640388908-05fa85288e61?w=500',82000,1,82000),(43,139,7,'MS007','Cây Cam Ngọt Của Tôi','https://images.unsplash.com/photo-1495640388908-05fa85288e61?w=500',82000,2,164000),(44,140,7,'MS007','Cây Cam Ngọt Của Tôi','https://images.unsplash.com/photo-1495640388908-05fa85288e61?w=500',82000,3,246000),(45,141,7,'MS007','Cây Cam Ngọt Của Tôi','https://images.unsplash.com/photo-1495640388908-05fa85288e61?w=500',82000,1,82000),(46,142,7,'MS007','Cây Cam Ngọt Của Tôi','https://images.unsplash.com/photo-1495640388908-05fa85288e61?w=500',82000,2,164000),(47,143,7,'MS007','Cây Cam Ngọt Của Tôi','https://images.unsplash.com/photo-1495640388908-05fa85288e61?w=500',82000,1,82000),(48,144,5,'MS005','Cha Giàu Cha Nghèo (Rich Dad Poor Dad)','https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=500',95000,1,95000),(49,145,5,'MS005','Cha Giàu Cha Nghèo (Rich Dad Poor Dad)','https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=500',95000,2,190000),(50,146,5,'MS005','Cha Giàu Cha Nghèo (Rich Dad Poor Dad)','https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=500',95000,3,285000),(51,147,5,'MS005','Cha Giàu Cha Nghèo (Rich Dad Poor Dad)','https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=500',95000,1,95000),(52,148,5,'MS005','Cha Giàu Cha Nghèo (Rich Dad Poor Dad)','https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=500',95000,2,190000),(53,149,5,'MS005','Cha Giàu Cha Nghèo (Rich Dad Poor Dad)','https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=500',95000,1,95000),(54,150,9,'MS009','Thói Quen Nguyên Tử (Atomic Habits)','https://images.unsplash.com/photo-1476275466078-4007374efbbe?w=500',129000,1,129000),(55,151,9,'MS009','Thói Quen Nguyên Tử (Atomic Habits)','https://images.unsplash.com/photo-1476275466078-4007374efbbe?w=500',129000,2,258000),(56,152,9,'MS009','Thói Quen Nguyên Tử (Atomic Habits)','https://images.unsplash.com/photo-1476275466078-4007374efbbe?w=500',129000,3,387000),(57,153,9,'MS009','Thói Quen Nguyên Tử (Atomic Habits)','https://images.unsplash.com/photo-1476275466078-4007374efbbe?w=500',129000,1,129000),(58,154,9,'MS009','Thói Quen Nguyên Tử (Atomic Habits)','https://images.unsplash.com/photo-1476275466078-4007374efbbe?w=500',129000,2,258000),(59,155,10,'MS010','Hoàng Tử Bé (The Little Prince)','https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500',65000,3,195000),(60,156,10,'MS010','Hoàng Tử Bé (The Little Prince)','https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500',65000,1,65000),(61,157,10,'MS010','Hoàng Tử Bé (The Little Prince)','https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500',65000,2,130000),(62,158,10,'MS010','Hoàng Tử Bé (The Little Prince)','https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500',65000,2,130000),(63,159,17,'MS017','Mắt Biếc','https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500',72000,1,72000),(64,160,17,'MS017','Mắt Biếc','https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500',72000,2,144000),(65,161,17,'MS017','Mắt Biếc','https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500',72000,3,216000),(66,162,17,'MS017','Mắt Biếc','https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500',72000,1,72000),(67,163,15,'MS015','Dám Bị Ghét','https://images.unsplash.com/photo-1457369804613-52c61a468e7d?w=500',98000,2,196000),(68,164,15,'MS015','Dám Bị Ghét','https://images.unsplash.com/photo-1457369804613-52c61a468e7d?w=500',98000,3,294000),(69,165,15,'MS015','Dám Bị Ghét','https://images.unsplash.com/photo-1457369804613-52c61a468e7d?w=500',98000,1,98000),(70,166,11,'MS011','Tâm Lý Học Về Tiền (The Psychology of Money)','https://images.unsplash.com/photo-1592496431122-2349e0fbc666?w=500',136000,2,272000),(71,167,11,'MS011','Tâm Lý Học Về Tiền (The Psychology of Money)','https://images.unsplash.com/photo-1592496431122-2349e0fbc666?w=500',136000,3,408000),(72,168,12,'MS012','Sapiens: Lược Sử Loài Người','https://images.unsplash.com/photo-1447069387593-a5de0862481e?w=500',195000,1,195000),(73,169,12,'MS012','Sapiens: Lược Sử Loài Người','https://images.unsplash.com/photo-1447069387593-a5de0862481e?w=500',195000,2,390000),(74,170,12,'MS012','Sapiens: Lược Sử Loài Người','https://images.unsplash.com/photo-1447069387593-a5de0862481e?w=500',195000,1,195000),(75,171,3,'MS003','Clean Code: A Handbook of Agile Software Craftsmanship','https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=500',285000,1,285000),(76,172,3,'MS003','Clean Code: A Handbook of Agile Software Craftsmanship','https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=500',285000,2,570000),(77,173,16,'MS016','Bố Già (The Godfather)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',118000,2,236000),(78,174,10,'MS010','Hoàng Tử Bé (The Little Prince)','https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500',65000,1,65000),(79,175,2,'MS002','Đắc Nhân Tâm (How to Win Friends)','https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',88000,10,880000);
+/*!40000 ALTER TABLE `ct_don_hang` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `ct_gio_hang`
+--
+
+DROP TABLE IF EXISTS `ct_gio_hang`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `ct_gio_hang` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `gio_hang_id` int(11) NOT NULL,
+  `book_id` int(11) NOT NULL,
+  `quantity` int(11) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `gio_hang_id` (`gio_hang_id`),
+  KEY `book_id` (`book_id`),
+  CONSTRAINT `ct_gio_hang_ibfk_1` FOREIGN KEY (`gio_hang_id`) REFERENCES `gio_hang` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ct_gio_hang_ibfk_2` FOREIGN KEY (`book_id`) REFERENCES `books` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=47 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `ct_gio_hang`
+--
+
+LOCK TABLES `ct_gio_hang` WRITE;
+/*!40000 ALTER TABLE `ct_gio_hang` DISABLE KEYS */;
+INSERT INTO `ct_gio_hang` VALUES (2,3,2,5,'2026-10-18 14:54:04'),(28,2,1,1,'2026-11-23 11:59:23'),(43,4,3,1,'2026-11-23 14:26:12'),(44,4,4,1,'2026-11-23 14:26:12'),(45,1,3,1,'2026-11-23 14:27:33'),(46,1,4,1,'2026-11-23 14:27:33');
+/*!40000 ALTER TABLE `ct_gio_hang` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `danh_gia`
+--
+
+DROP TABLE IF EXISTS `danh_gia`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `danh_gia` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `username` varchar(50) NOT NULL,
+  `book_id` int(11) NOT NULL,
+  `order_id` int(11) DEFAULT NULL,
+  `rating` int(11) NOT NULL,
+  `content` text NOT NULL,
+  `status` varchar(20) DEFAULT 'HIEN_THI',
+  `block_reason` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `username` (`username`),
+  KEY `book_id` (`book_id`),
+  CONSTRAINT `danh_gia_ibfk_1` FOREIGN KEY (`username`) REFERENCES `users` (`username`) ON DELETE CASCADE,
+  CONSTRAINT `danh_gia_ibfk_2` FOREIGN KEY (`book_id`) REFERENCES `books` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `danh_gia`
+--
+
+LOCK TABLES `danh_gia` WRITE;
+/*!40000 ALTER TABLE `danh_gia` DISABLE KEYS */;
+INSERT INTO `danh_gia` VALUES (1,'khachhang',1,101,5,'Sách hay tuyệt vời, giấy in nét và bọc cẩn thận. Đáng mua!','HIEN_THI',NULL,'2026-10-02 04:54:43','2026-10-02 04:54:43'),(2,'oanh',1,101,5,'Sách rất hay và hữu ích','HIEN_THI',NULL,'2026-10-02 04:54:43','2026-10-04 11:11:28'),(3,'khachhang',2,104,5,'Đắc Nhân Tâm cuốn sách kinh điển mọi người nên đọc ít nhất một lần.','HIEN_THI',NULL,'2026-10-02 04:54:43','2026-10-02 04:54:43'),(4,'linhnt',4,NULL,4,'sách khá hay và thú vị','HIEN_THI',NULL,'2026-11-23 11:52:01','2026-11-23 11:52:01');
+/*!40000 ALTER TABLE `danh_gia` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `dia_chi`
+--
+
+DROP TABLE IF EXISTS `dia_chi`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `dia_chi` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `username` varchar(50) NOT NULL,
+  `recipient_name` varchar(100) NOT NULL,
+  `phone` varchar(20) NOT NULL,
+  `address_detail` varchar(255) NOT NULL,
+  `province` varchar(100) NOT NULL,
+  `district` varchar(100) NOT NULL,
+  `ward` varchar(100) NOT NULL,
+  `is_default` tinyint(1) DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `username` (`username`),
+  CONSTRAINT `dia_chi_ibfk_1` FOREIGN KEY (`username`) REFERENCES `users` (`username`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `dia_chi`
+--
+
+LOCK TABLES `dia_chi` WRITE;
+/*!40000 ALTER TABLE `dia_chi` DISABLE KEYS */;
+INSERT INTO `dia_chi` VALUES (1,'oanh','Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch','Hà Nội','Quận Cầu Giấy','Phường Dịch Vọng Hậu',1,'2026-09-30 01:48:51'),(2,'oanh','Hoàng Oanh (Nhà riêng)','0912345678','Số 15, Ngõ 1194 Đường Láng','Hà Nội','Quận Đống Đa','Phường Láng Thượng',0,'2026-09-30 01:48:51'),(3,'khachhang','Khách Hàng Thân Thiết','0909888999','Số 68 Nguyễn Huệ, Phường Bến Nghé','TP. Hồ Chí Minh','Quận 1','Phường Bến Nghé',1,'2026-09-30 01:48:51'),(4,'linhnt','Nguyễn Trúc Linh','0987789987','Số nhà 17','Bắc Giang','Thành phố trung tâm','Xã Tân Tiến',1,'2026-10-16 15:48:42');
+/*!40000 ALTER TABLE `dia_chi` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `don_hang`
+--
+
+DROP TABLE IF EXISTS `don_hang`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `don_hang` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `order_code` varchar(50) NOT NULL,
+  `username` varchar(50) NOT NULL,
+  `address_id` int(11) DEFAULT NULL,
+  `recipient_name` varchar(100) NOT NULL,
+  `recipient_phone` varchar(20) NOT NULL,
+  `delivery_address` varchar(500) NOT NULL,
+  `voucher_code` varchar(50) DEFAULT NULL,
+  `subtotal` double NOT NULL,
+  `discount_amount` double DEFAULT 0,
+  `shipping_fee` double DEFAULT 0,
+  `total_amount` double NOT NULL,
+  `payment_method_code` varchar(50) NOT NULL DEFAULT 'COD',
+  `payment_method_name` varchar(100) DEFAULT 'Thanh toán khi nhận hàng (COD)',
+  `payment_status` varchar(50) NOT NULL DEFAULT 'PENDING',
+  `order_status` varchar(50) NOT NULL DEFAULT 'CHO_XAC_NHAN',
+  `note` text DEFAULT NULL,
+  `cancel_reason` varchar(500) DEFAULT NULL,
+  `transaction_id` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `order_code` (`order_code`),
+  KEY `username` (`username`),
+  CONSTRAINT `don_hang_ibfk_1` FOREIGN KEY (`username`) REFERENCES `users` (`username`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=176 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `don_hang`
+--
+
+LOCK TABLES `don_hang` WRITE;
+/*!40000 ALTER TABLE `don_hang` DISABLE KEYS */;
+INSERT INTO `don_hang` VALUES (101,'ORD-20260925-1001','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Hà Nội','BOOKORA2026',243000,30000,0,213000,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH','Giao trong giờ hành chính',NULL,NULL,'2026-09-25 07:30:00'),(102,'ORD-20260927-1002','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Hà Nội','FREESHIP',285000,30000,0,255000,'ONLINE','Chuyển khoản VietQR','PAID','DANG_GIAO','Gọi trước khi giao hàng',NULL,'VNQR179051003','2026-09-27 02:15:00'),(103,'ORD-20260928-1003','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Hà Nội',NULL,89000,0,30000,119000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','CHO_XAC_NHAN','Đóng gói cẩn thận giúp tôi',NULL,NULL,'2026-09-28 03:00:00'),(104,'ORD-20260928-1004','khachhang',3,'Khách Hàng Thân Thiết','0909888999','Số 68 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',NULL,88000,0,30000,118000,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH',NULL,NULL,NULL,'2026-09-28 09:45:00'),(105,'BK261016224858439','linhnt',4,'Nguyễn Trúc Linh','0987789987','Số nhà 17, Xã Tân Tiến, Thành phố trung tâm, Bắc Giang','',335000,0,0,335000,'ONLINE','Thanh toán trực tuyến (VietQR / MoMo)','PAID','DANG_XU_LY','',NULL,'VNQR1792165738828','2026-10-16 15:48:58'),(106,'BK261022210916680','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội','',158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','CHO_XAC_NHAN','',NULL,NULL,'2026-10-22 14:09:16'),(107,'BK261022215821118','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DANG_XU_LY','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-22 14:58:21'),(108,'BK261022215945169','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DANG_XU_LY','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-22 14:59:45'),(109,'BK261022220103139','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-22 15:01:03'),(110,'BK261022220411749','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-22 15:04:11'),(111,'BK261022220511627','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-22 15:05:11'),(112,'BK261022220713351','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-22 15:07:13'),(113,'BK261022220715569','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DA_HUY','Kiểm thử đơn hàng tự động','Số điện thoại người nhận không liên lạc được',NULL,'2026-10-22 15:07:15'),(114,'BK261022220717306','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DA_HUY','Kiểm thử đơn hàng tự động','Tôi muốn đổi địa chỉ giao hàng',NULL,'2026-10-22 15:07:17'),(115,'BK261022220719287','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DANG_XU_LY','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-22 15:07:19'),(116,'BK261022220756943','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-22 15:07:56'),(117,'BK261022220758199','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DA_HUY','Kiểm thử đơn hàng tự động','Số điện thoại người nhận không liên lạc được',NULL,'2026-10-22 15:07:58'),(118,'BK261022220800421','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DA_HUY','Kiểm thử đơn hàng tự động','Tôi muốn đổi địa chỉ giao hàng',NULL,'2026-10-22 15:08:00'),(119,'BK261022220802578','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DANG_XU_LY','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-22 15:08:02'),(120,'BK261025202622865','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-25 13:26:22'),(121,'BK261025202623188','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DA_HUY','Kiểm thử đơn hàng tự động','Số điện thoại người nhận không liên lạc được',NULL,'2026-10-25 13:26:23'),(122,'BK261025202625815','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DA_HUY','Kiểm thử đơn hàng tự động','Tôi muốn đổi địa chỉ giao hàng',NULL,'2026-10-25 13:26:25'),(123,'BK261025202627963','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DANG_XU_LY','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-25 13:26:27'),(124,'BK261025203556955','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-25 13:35:56'),(125,'BK261025203558283','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DA_HUY','Kiểm thử đơn hàng tự động','Số điện thoại người nhận không liên lạc được',NULL,'2026-10-25 13:35:58'),(126,'BK261025203600263','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DA_HUY','Kiểm thử đơn hàng tự động','Tôi muốn đổi địa chỉ giao hàng',NULL,'2026-10-25 13:36:00'),(127,'BK261025203601289','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,158000,0,30000,188000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DANG_XU_LY','Kiểm thử đơn hàng tự động',NULL,NULL,'2026-10-25 13:36:01'),(128,'BK261025205957111','oanh',1,'Hoàng Oanh','0912345678','Tầng 5, Tòa nhà FPT Cầu Giấy, Số 10 Phạm Văn Bạch, Phường Dịch Vọng Hậu, Quận Cầu Giấy, Hà Nội',NULL,79000,0,30000,109000,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH','Đơn hàng kiểm thử đồng bộ thực tế',NULL,NULL,'2026-10-25 13:59:57'),(129,'BK261119220221566','linhnt',4,'Nguyễn Trúc Linh','0987789987','Số nhà 17, Xã Tân Tiến, Thành phố trung tâm, Bắc Giang','',649000,0,0,649000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','CHO_XAC_NHAN','',NULL,NULL,'2026-11-19 15:02:21'),(130,'BK261121143606321','linhnt',4,'Nguyễn Trúc Linh','0987789987','Số nhà 17, Xã Tân Tiến, Thành phố trung tâm, Bắc Giang','TRI_THUC',145000,21750,30000,153250,'COD','Thanh toán khi nhận hàng (COD)','PAID','HOAN_THANH','',NULL,NULL,'2026-11-21 07:36:06'),(131,'ORD-SEED-BS-201','khachhang',1,'Vũ Minh Anh','0901234567','45 Cầu Giấy, Hà Nội',NULL,264000,0,15000,279000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(132,'ORD-SEED-BS-202','khachhang',1,'Đỗ Hải Đăng','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,88000,0,15000,103000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(133,'ORD-SEED-BS-203','khachhang',1,'Bùi Thanh Trúc','0901234567','12 Nguyễn Huệ, Huế',NULL,176000,0,15000,191000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(134,'ORD-SEED-BS-204','khachhang',1,'Trần Thị Mai','0901234567','124 Trần Phú, Q.5, TP.HCM',NULL,264000,0,15000,279000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(135,'ORD-SEED-BS-205','khachhang',1,'Lê Văn Hùng','0901234567','45 Cầu Giấy, Hà Nội',NULL,88000,0,15000,103000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(136,'ORD-SEED-BS-206','khachhang',1,'Phạm Quốc Tuấn','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,176000,0,15000,191000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(137,'ORD-SEED-BS-207','khachhang',1,'Vũ Minh Anh','0901234567','12 Nguyễn Huệ, Huế',NULL,88000,0,15000,103000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(138,'ORD-SEED-BS-208','khachhang',1,'Đỗ Hải Đăng','0901234567','124 Trần Phú, Q.5, TP.HCM',NULL,82000,0,15000,97000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(139,'ORD-SEED-BS-209','khachhang',1,'Bùi Thanh Trúc','0901234567','45 Cầu Giấy, Hà Nội',NULL,164000,0,15000,179000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(140,'ORD-SEED-BS-210','khachhang',1,'Trần Thị Mai','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,246000,0,15000,261000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(141,'ORD-SEED-BS-211','khachhang',1,'Lê Văn Hùng','0901234567','12 Nguyễn Huệ, Huế',NULL,82000,0,15000,97000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(142,'ORD-SEED-BS-212','khachhang',1,'Phạm Quốc Tuấn','0901234567','124 Trần Phú, Q.5, TP.HCM',NULL,164000,0,15000,179000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(143,'ORD-SEED-BS-213','khachhang',1,'Vũ Minh Anh','0901234567','45 Cầu Giấy, Hà Nội',NULL,82000,0,15000,97000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(144,'ORD-SEED-BS-214','khachhang',1,'Đỗ Hải Đăng','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,95000,0,15000,110000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(145,'ORD-SEED-BS-215','khachhang',1,'Bùi Thanh Trúc','0901234567','12 Nguyễn Huệ, Huế',NULL,190000,0,15000,205000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(146,'ORD-SEED-BS-216','khachhang',1,'Trần Thị Mai','0901234567','124 Trần Phú, Q.5, TP.HCM',NULL,285000,0,15000,300000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(147,'ORD-SEED-BS-217','khachhang',1,'Lê Văn Hùng','0901234567','45 Cầu Giấy, Hà Nội',NULL,95000,0,15000,110000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(148,'ORD-SEED-BS-218','khachhang',1,'Phạm Quốc Tuấn','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,190000,0,15000,205000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(149,'ORD-SEED-BS-219','khachhang',1,'Vũ Minh Anh','0901234567','12 Nguyễn Huệ, Huế',NULL,95000,0,15000,110000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(150,'ORD-SEED-BS-220','khachhang',1,'Đỗ Hải Đăng','0901234567','124 Trần Phú, Q.5, TP.HCM',NULL,129000,0,15000,144000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(151,'ORD-SEED-BS-221','khachhang',1,'Bùi Thanh Trúc','0901234567','45 Cầu Giấy, Hà Nội',NULL,258000,0,15000,273000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(152,'ORD-SEED-BS-222','khachhang',1,'Trần Thị Mai','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,387000,0,15000,402000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(153,'ORD-SEED-BS-223','khachhang',1,'Lê Văn Hùng','0901234567','12 Nguyễn Huệ, Huế',NULL,129000,0,15000,144000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(154,'ORD-SEED-BS-224','khachhang',1,'Phạm Quốc Tuấn','0901234567','124 Trần Phú, Q.5, TP.HCM',NULL,258000,0,15000,273000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(155,'ORD-SEED-BS-225','khachhang',1,'Vũ Minh Anh','0901234567','45 Cầu Giấy, Hà Nội',NULL,195000,0,15000,210000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(156,'ORD-SEED-BS-226','khachhang',1,'Đỗ Hải Đăng','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,65000,0,15000,80000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(157,'ORD-SEED-BS-227','khachhang',1,'Bùi Thanh Trúc','0901234567','12 Nguyễn Huệ, Huế',NULL,130000,0,15000,145000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(158,'ORD-SEED-BS-228','khachhang',1,'Trần Thị Mai','0901234567','124 Trần Phú, Q.5, TP.HCM',NULL,130000,0,15000,145000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(159,'ORD-SEED-BS-229','khachhang',1,'Lê Văn Hùng','0901234567','45 Cầu Giấy, Hà Nội',NULL,72000,0,15000,87000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(160,'ORD-SEED-BS-230','khachhang',1,'Phạm Quốc Tuấn','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,144000,0,15000,159000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(161,'ORD-SEED-BS-231','khachhang',1,'Vũ Minh Anh','0901234567','12 Nguyễn Huệ, Huế',NULL,216000,0,15000,231000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(162,'ORD-SEED-BS-232','khachhang',1,'Đỗ Hải Đăng','0901234567','124 Trần Phú, Q.5, TP.HCM',NULL,72000,0,15000,87000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(163,'ORD-SEED-BS-233','khachhang',1,'Bùi Thanh Trúc','0901234567','45 Cầu Giấy, Hà Nội',NULL,196000,0,15000,211000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(164,'ORD-SEED-BS-234','khachhang',1,'Trần Thị Mai','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,294000,0,15000,309000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(165,'ORD-SEED-BS-235','khachhang',1,'Lê Văn Hùng','0901234567','12 Nguyễn Huệ, Huế',NULL,98000,0,15000,113000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(166,'ORD-SEED-BS-236','khachhang',1,'Phạm Quốc Tuấn','0901234567','124 Trần Phú, Q.5, TP.HCM',NULL,272000,0,15000,287000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(167,'ORD-SEED-BS-237','khachhang',1,'Vũ Minh Anh','0901234567','45 Cầu Giấy, Hà Nội',NULL,408000,0,15000,423000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(168,'ORD-SEED-BS-238','khachhang',1,'Đỗ Hải Đăng','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,195000,0,15000,210000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(169,'ORD-SEED-BS-239','khachhang',1,'Bùi Thanh Trúc','0901234567','12 Nguyễn Huệ, Huế',NULL,390000,0,15000,405000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(170,'ORD-SEED-BS-240','khachhang',1,'Trần Thị Mai','0901234567','124 Trần Phú, Q.5, TP.HCM',NULL,195000,0,15000,210000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(171,'ORD-SEED-BS-241','khachhang',1,'Lê Văn Hùng','0901234567','45 Cầu Giấy, Hà Nội',NULL,285000,0,15000,300000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(172,'ORD-SEED-BS-242','khachhang',1,'Phạm Quốc Tuấn','0901234567','89 Lê Duẩn, Đà Nẵng',NULL,570000,0,15000,585000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(173,'ORD-SEED-BS-243','khachhang',1,'Vũ Minh Anh','0901234567','12 Nguyễn Huệ, Huế',NULL,236000,0,15000,251000,'VNPAY','VNPay / QR','DA_THANH_TOAN','HOAN_THANH','Đơn hàng hoàn tất',NULL,NULL,'2026-11-23 04:30:28'),(174,'BK261123211417962','linhnt',4,'Nguyễn Trúc Linh','0987789987','Số nhà 17, Xã Tân Tiến, Thành phố trung tâm, Bắc Giang','',65000,0,30000,95000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DANG_GIAO','',NULL,NULL,'2026-11-23 14:14:17'),(175,'BK261123212404170','linhnt',4,'Nguyễn Trúc Linh','0987789987','Số nhà 17, Xã Tân Tiến, Thành phố trung tâm, Bắc Giang','',880000,0,0,880000,'COD','Thanh toán khi nhận hàng (COD)','PENDING','DA_HUY','','Đổi ý, không có nhu cầu mua nữa',NULL,'2026-11-23 14:24:04');
+/*!40000 ALTER TABLE `don_hang` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `gio_hang`
+--
+
+DROP TABLE IF EXISTS `gio_hang`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `gio_hang` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `username` varchar(50) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `username` (`username`),
+  CONSTRAINT `gio_hang_ibfk_1` FOREIGN KEY (`username`) REFERENCES `users` (`username`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `gio_hang`
+--
+
+LOCK TABLES `gio_hang` WRITE;
+/*!40000 ALTER TABLE `gio_hang` DISABLE KEYS */;
+INSERT INTO `gio_hang` VALUES (1,'linhnt','2026-10-16 15:48:58','2026-10-16 15:48:58'),(2,'oanh','2026-10-18 14:54:03','2026-10-18 14:54:03'),(3,'khachhang','2026-10-18 14:54:04','2026-10-18 14:54:04'),(4,'admin','2026-11-21 08:02:21','2026-11-21 08:02:21');
+/*!40000 ALTER TABLE `gio_hang` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `kho`
+--
+
+DROP TABLE IF EXISTS `kho`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `kho` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `book_id` int(11) NOT NULL,
+  `book_code` varchar(50) NOT NULL,
+  `quantity` int(11) NOT NULL DEFAULT 0,
+  `status` varchar(50) NOT NULL DEFAULT 'CON_HANG',
+  `last_updated` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `book_id` (`book_id`),
+  CONSTRAINT `kho_ibfk_1` FOREIGN KEY (`book_id`) REFERENCES `books` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `kho`
+--
+
+LOCK TABLES `kho` WRITE;
+/*!40000 ALTER TABLE `kho` DISABLE KEYS */;
+INSERT INTO `kho` VALUES (1,1,'MS001',-3,'CON_HANG','2026-11-22 03:04:35'),(2,2,'MS002',34,'CON_HANG','2026-11-23 14:30:40'),(3,3,'MS003',13,'CON_HANG','2026-11-19 15:02:21'),(4,4,'MS004',11,'CON_HANG','2026-11-21 07:36:06'),(5,5,'MS005',42,'CON_HANG','2026-09-30 01:48:51'),(6,6,'MS006',17,'CON_HANG','2026-10-16 15:48:58'),(7,7,'MS007',22,'CON_HANG','2026-09-30 01:48:51'),(8,8,'MS008',0,'HET_HANG','2026-09-30 01:48:51'),(9,9,'MS009',30,'CON_HANG','2026-09-30 01:48:51'),(10,10,'MS010',24,'CON_HANG','2026-11-23 14:14:17'),(11,11,'MS011',19,'CON_HANG','2026-09-30 01:48:51'),(12,12,'MS012',14,'CON_HANG','2026-09-30 01:48:51'),(13,13,'MS013',11,'CON_HANG','2026-09-30 01:48:51'),(14,14,'MS014',8,'CON_HANG','2026-09-30 01:48:51'),(15,15,'MS015',20,'CON_HANG','2026-09-30 01:48:51'),(16,16,'MS016',16,'CON_HANG','2026-09-30 01:48:51'),(17,17,'MS017',32,'CON_HANG','2026-09-30 01:48:51'),(18,18,'MS018',9,'CON_HANG','2026-09-30 01:48:51'),(19,19,'MS019',8,'CON_HANG','2026-09-30 01:48:51'),(20,20,'MS020',0,'HET_HANG','2026-09-30 01:48:51'),(21,21,'MS021',24,'CON_HANG','2026-09-30 01:48:51'),(22,22,'MS022',17,'CON_HANG','2026-09-30 01:48:51'),(23,23,'MS023',0,'HET_HANG','2026-09-30 01:48:51'),(24,24,'MS024',21,'CON_HANG','2026-09-30 01:48:51'),(25,25,'8935278601425',25,'CON_HANG','2026-09-30 01:48:51'),(26,26,'8935278601426',0,'HET_HANG','2026-09-30 01:48:51'),(27,27,'8935278601427',18,'CON_HANG','2026-09-30 01:48:51'),(28,28,'8935278601428',30,'CON_HANG','2026-09-30 01:48:51'),(29,29,'8935278601429',22,'CON_HANG','2026-09-30 01:48:51'),(30,30,'8935278601430',20,'CON_HANG','2026-09-30 01:48:51'),(31,31,'8935278601431',45,'CON_HANG','2026-09-30 01:48:51'),(32,32,'8935278601432',35,'CON_HANG','2026-09-30 01:48:51'),(33,33,'8935278601433',28,'CON_HANG','2026-09-30 01:48:51');
+/*!40000 ALTER TABLE `kho` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `khuyen_mai`
+--
+
+DROP TABLE IF EXISTS `khuyen_mai`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `khuyen_mai` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(50) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `discount_rate` double DEFAULT 0,
+  `applicable_category` varchar(100) DEFAULT NULL,
+  `description` varchar(500) DEFAULT NULL,
+  `start_date` date DEFAULT NULL,
+  `end_date` date DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code` (`code`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `khuyen_mai`
+--
+
+LOCK TABLES `khuyen_mai` WRITE;
+/*!40000 ALTER TABLE `khuyen_mai` DISABLE KEYS */;
+INSERT INTO `khuyen_mai` VALUES (1,'KM_VANHOC','Ưu Đãi Sách Văn Học Mùa Thu',20,'Văn học','Giảm 20% cho toàn bộ tiểu thuyết và văn học kinh điển',NULL,NULL),(2,'KM_TECH2026','Tháng Công Nghệ Tri Thức',25,'Công nghệ','Ưu đãi đặc biệt cẩm nang lập trình & kỹ thuật phần mềm',NULL,NULL),(3,'KM_KINHTE','Đột Phá Tư Duy Tài Chính',15,'Kinh tế','Tặng kèm sổ tay tài chính cho các đầu sách làm giàu & quản trị',NULL,NULL),(4,'KM_FREESHIP','Miễn Phí Vận Chuyển Toàn Quốc',0,'Tất cả','Freeship cho đơn hàng từ 250.000 đ',NULL,NULL);
+/*!40000 ALTER TABLE `khuyen_mai` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `ma_giam_gia`
+--
+
+DROP TABLE IF EXISTS `ma_giam_gia`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `ma_giam_gia` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(50) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `description` varchar(500) DEFAULT NULL,
+  `discount_type` varchar(20) NOT NULL DEFAULT 'PERCENT',
+  `discount_value` double NOT NULL,
+  `min_order_amount` double DEFAULT 0,
+  `max_discount_amount` double DEFAULT 0,
+  `start_date` date DEFAULT NULL,
+  `end_date` date DEFAULT NULL,
+  `is_active` tinyint(1) DEFAULT 1,
+  `usage_limit` int(11) DEFAULT 100,
+  `used_count` int(11) DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code` (`code`)
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `ma_giam_gia`
+--
+
+LOCK TABLES `ma_giam_gia` WRITE;
+/*!40000 ALTER TABLE `ma_giam_gia` DISABLE KEYS */;
+INSERT INTO `ma_giam_gia` VALUES (1,'BOOKORA2026','Giảm 30.000đ cho đơn từ 200.000đ','Áp dụng cho toàn bộ đầu sách trên hệ thống Bookora','FIXED',30000,200000,0,'2026-01-01','2026-12-31',1,500,12),(2,'FREESHIP','Miễn phí vận chuyển toàn quốc','Miễn phí ship (trừ tối đa 30.000đ phí giao hàng) cho đơn từ 250.000đ','FIXED',30000,250000,0,'2026-01-01','2026-12-31',1,1000,45),(3,'TECH30','Giảm 30% Sách Công Nghệ & AI','Giảm 30% tối đa 100.000đ cho đơn hàng từ 150.000đ','PERCENT',30,150000,100000,'2026-01-01','2026-12-31',1,200,8),(4,'TRI_THUC','Giảm 15% Sách Kỹ Năng & Tâm Lý','Giảm 15% tối đa 50.000đ cho đơn hàng từ 100.000đ','PERCENT',15,100000,50000,'2026-01-01','2026-12-31',1,300,16),(5,'HETHAN','Mã Giảm Giá Đã Hết Hạn (Để kiểm thử luồng 4)','Mã mẫu phục vụ kiểm thử trường hợp mã hết hạn sử dụng','FIXED',50000,100000,0,'2023-01-01','2023-12-31',1,100,5),(6,'CHUADUNG','Mã Tạm Khóa (Để kiểm thử luồng 4)','Mã mẫu phục vụ kiểm thử trường hợp mã chưa mở / bị tạm khóa','FIXED',20000,50000,0,'2026-01-01','2026-12-31',0,100,0),(8,'BTSPN35','?u ??i ??c bi?t gi?m 35.000?','Gi?m tr?c ti?p 35.000? cho ??n t? 400.000?','FIXED',35000,400000,0,'2026-01-01','2026-12-31',1,500,0),(9,'BTSPN25','?u ??i ??c bi?t gi?m 25.000?','Gi?m tr?c ti?p 25.000? cho ??n t? 300.000?','FIXED',25000,300000,0,'2026-01-01','2026-12-31',1,500,0),(10,'BTSPN50','?u ??i ??c bi?t gi?m 50.000?','Gi?m tr?c ti?p 50.000? cho ??n t? 500.000?','FIXED',50000,500000,0,'2026-01-01','2026-12-31',1,500,0),(11,'FREESHIP29K','Mi?n ph? v?n chuy?n 29.000?','Gi?m 29.000? ph? giao h?ng cho ??n t? 400.000?','FIXED',29000,400000,0,'2026-01-01','2026-12-31',1,500,0);
+/*!40000 ALTER TABLE `ma_giam_gia` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `phuong_thuc_tt`
+--
+
+DROP TABLE IF EXISTS `phuong_thuc_tt`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `phuong_thuc_tt` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(50) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `description` varchar(255) DEFAULT NULL,
+  `is_active` tinyint(1) DEFAULT 1,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code` (`code`)
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `phuong_thuc_tt`
+--
+
+LOCK TABLES `phuong_thuc_tt` WRITE;
+/*!40000 ALTER TABLE `phuong_thuc_tt` DISABLE KEYS */;
+INSERT INTO `phuong_thuc_tt` VALUES (1,'COD','Thanh toán tiền mặt khi nhận hàng (COD)','Nhận sách, kiểm tra hàng rồi thanh toán cho shipper',1),(2,'ONLINE','Thanh toán trực tuyến (Chuyển khoản VietQR / MoMo / Thẻ ATM)','Quét mã VietQR chuyển khoản nhanh 24/7 không mất phí',1);
+/*!40000 ALTER TABLE `phuong_thuc_tt` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `users`
+--
+
+DROP TABLE IF EXISTS `users`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `users` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `username` varchar(50) NOT NULL,
+  `password` varchar(255) NOT NULL,
+  `full_name` varchar(100) NOT NULL,
+  `email` varchar(100) DEFAULT NULL,
+  `phone` varchar(20) DEFAULT NULL,
+  `role` varchar(20) DEFAULT 'CUSTOMER',
+  `avatar` varchar(500) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `status` varchar(20) DEFAULT 'ACTIVE',
+  `failed_attempts` int(11) DEFAULT 0,
+  `lock_until` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `username` (`username`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `users`
+--
+
+LOCK TABLES `users` WRITE;
+/*!40000 ALTER TABLE `users` DISABLE KEYS */;
+INSERT INTO `users` VALUES (1,'admin','SHA256$VHl/62hCU/m4VvXTFNynrQ==$GAQaLBwrgqUgY0he6/aobzdc9jKMo76QEtgSLVC+miU=','Quản Trị Viên - Nguyễn Oanh','admin@bookora.vn','0988123456','ADMIN','/uploads/avatars/avatar_admin_1790852254855.png','2026-09-30 01:48:51','ACTIVE',0,NULL),(2,'oanh','SHA256$EbiSN/zipgDMmL9iF62eZA==$b3wiasb2q0hX9pMuMv4dA40SM96ypkK66NSy4WmYfnw=','Nguyễn Thị Oanhh','oanh.nguyen@gmail.com','0912345678','CUSTOMER','/uploads/avatars/avatar_oanh_1790914545058.png','2026-09-30 01:48:51','ACTIVE',0,NULL),(3,'khachhang','SHA256$mvNXbShAi2PO7JFqE+szRw==$1/wQuaDfw2baN9OXsSPErAwHcb5aY3IEsBsTFTDRhYc=','Khách Hàng Thân Thiết','khachhang@gmail.com','0909888999','CUSTOMER','https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150','2026-09-30 01:48:51','ACTIVE',0,NULL),(4,'nguyenvana','Password123!','Nguyễn Văn A','vana@gmail.com','0901234567','CUSTOMER','https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150','2026-09-30 10:24:36','ACTIVE',0,NULL),(5,'linhnt','SHA256$Q+w2fYu7PiTxyQRKt23m7g==$i4XM+HBgBO5kgjBgKgqQ+95UhZhXcqnCR5QEPD3ApQU=','Nguyễn Trúc Linh','linh2710205@gmail.com',NULL,'CUSTOMER','https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150','2026-10-16 15:39:53','ACTIVE',0,NULL);
+/*!40000 ALTER TABLE `users` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `yeu_thich`
+--
+
+DROP TABLE IF EXISTS `yeu_thich`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `yeu_thich` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `username` varchar(50) NOT NULL,
+  `book_id` int(11) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_user_book` (`username`,`book_id`),
+  KEY `book_id` (`book_id`),
+  CONSTRAINT `yeu_thich_ibfk_1` FOREIGN KEY (`username`) REFERENCES `users` (`username`) ON DELETE CASCADE,
+  CONSTRAINT `yeu_thich_ibfk_2` FOREIGN KEY (`book_id`) REFERENCES `books` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `yeu_thich`
+--
+
+LOCK TABLES `yeu_thich` WRITE;
+/*!40000 ALTER TABLE `yeu_thich` DISABLE KEYS */;
+INSERT INTO `yeu_thich` VALUES (2,'khachhang',3,'2026-10-18 14:54:04'),(4,'oanh',1,'2026-11-23 11:59:23');
+/*!40000 ALTER TABLE `yeu_thich` ENABLE KEYS */;
+UNLOCK TABLES;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
+
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+-- Dump completed on 2026-11-28 21:48:30

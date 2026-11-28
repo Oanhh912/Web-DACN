@@ -80,6 +80,36 @@ public class Voucher {
     public void setUsedCount(int usedCount) { this.usedCount = usedCount; }
 
     /**
+     * Phân loại mã giảm giá: "PRODUCT" (Giảm giá đơn hàng/sản phẩm) hoặc "SHIPPING" (Giảm phí vận chuyển/Freeship)
+     */
+    public String getVoucherType() {
+        if (code != null && code.toUpperCase().startsWith("FREESHIP")) {
+            return "SHIPPING";
+        }
+        if (title != null) {
+            String t = title.toLowerCase();
+            if (t.contains("vận chuyển") || t.contains("giao hàng") || t.contains("freeship") || t.contains("phí ship")) {
+                return "SHIPPING";
+            }
+        }
+        if (description != null) {
+            String d = description.toLowerCase();
+            if (d.contains("vận chuyển") || d.contains("giao hàng") || d.contains("phí ship") || d.contains("phí giao hàng")) {
+                return "SHIPPING";
+            }
+        }
+        return "PRODUCT";
+    }
+
+    public boolean isShippingVoucher() {
+        return "SHIPPING".equalsIgnoreCase(getVoucherType());
+    }
+
+    public boolean isProductVoucher() {
+        return !isShippingVoucher();
+    }
+
+    /**
      * Xác định mã trạng thái danh mục voucher (DISABLED, SCHEDULED, EXPIRED, DEPLETED, ACTIVE)
      */
     public String getStatusCode() {

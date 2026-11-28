@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -900,10 +900,11 @@
                             <p class="book-author" title="Tác giả"><i class="fas fa-feather-alt"></i> ${escapeHtmlStr(b.author || '')}</p>
                             <p class="book-publisher" title="Nhà xuất bản"><i class="fas fa-building-columns"></i> ${escapeHtmlStr(b.publisher || '')}</p>
                             <div class="book-rating-row">
-                                <div class="stars"><i class="fas fa-star"></i> <span>${rating}</span></div>
-                                <span class="review-count">(${reviewCount} đánh giá)</span>
+                                <div class="book-rating-group">
+                                    <div class="stars"><i class="fas fa-star"></i> <span>${rating}</span></div>
+                                    <span class="review-count">(${reviewCount} đánh giá)</span>
+                                </div>
                                 <span class="stock-pill ${stockPillClass}">${stockPillText}</span>
-                                ${soldHtml}
                             </div>
                             <div class="book-price-row">
                                 <div class="price-box">

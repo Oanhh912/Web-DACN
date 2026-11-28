@@ -1417,34 +1417,43 @@ button, input {
 
 .book-cover-wrap {
     position: relative;
-    background: #f1f5f9;
-    padding: 24px 20px 16px;
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    padding: 12px 14px 10px;
     display: flex;
     align-items: center;
     justify-content: center;
     height: 240px;
+    width: 100%;
     overflow: hidden;
+    border-bottom: 1px solid #e2e8f0;
 }
 .book-cover {
-    max-height: 200px;
-    max-width: 150px;
-    object-fit: cover;
-    border-radius: 6px;
-    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.16);
-    transition: transform 0.3s ease;
+    max-width: 100%;
+    max-height: 212px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    object-position: center;
+    image-rendering: -webkit-optimize-contrast;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.35s ease, filter 0.3s ease;
+    display: block;
 }
 .book-card:hover .book-cover {
-    transform: scale(1.04);
+    transform: translateY(-4px) scale(1.03);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
 }
 
 .badge-container {
     position: absolute;
-    top: 14px;
-    left: 14px;
+    top: 12px;
+    left: 12px;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    z-index: 2;
+    z-index: 4;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
 }
 .badge-tag {
     font-size: 11px;
@@ -3955,19 +3964,52 @@ button, input {
     display: flex;
     align-items: center;
     gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    height: 18px;
+    line-height: 18px;
 }
 
 .book-publisher i {
     color: #94a3b8;
     font-size: 11px;
+    flex-shrink: 0;
 }
 
 .book-rating-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
     margin-bottom: 12px;
     font-size: 12px;
+    height: 22px;
+}
+
+.book-rating-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.review-count {
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.stock-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .no-rating-text {
@@ -9064,6 +9106,7 @@ button, input {
 }
 
 /* Voucher box */
+/* Voucher box & Dual Voucher System */
 .voucher-box-section {
     padding: 16px 0;
     border-top: 1px solid #f1f5f9;
@@ -9071,42 +9114,154 @@ button, input {
     margin-bottom: 18px;
 }
 
+.voucher-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
 .form-label-bold {
     display: block;
     font-size: 13px;
     font-weight: 700;
     color: #334155;
+    margin-bottom: 0;
+}
+
+.voucher-rule-badge {
+    background: #eff6ff;
+    color: #2563eb;
+    border: 1px solid #bfdbfe;
+    padding: 3px 8px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.voucher-rule-desc {
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 14px;
+    line-height: 1.5;
+}
+
+.voucher-rule-desc strong {
+    color: #1e293b;
+}
+
+.voucher-category-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+}
+
+.vc-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     margin-bottom: 8px;
+}
+
+.vc-type-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.vc-type-badge.product-badge {
+    background: #fff7ed;
+    color: #ea580c;
+    border: 1px solid #fed7aa;
+}
+
+.vc-type-badge.shipping-badge {
+    background: #f0fdf4;
+    color: #16a34a;
+    border: 1px solid #bbf7d0;
+}
+
+.vc-slot-status {
+    font-size: 11px;
+    color: #94a3b8;
+    font-weight: 600;
+}
+
+.vc-slot-status.active {
+    color: #16a34a;
+    font-weight: 700;
+}
+
+.voucher-unified-input-group {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0 12px;
+}
+
+.voucher-unified-input-group .voucher-input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+    outline: none;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    height: 38px;
+    box-sizing: border-box;
+    transition: all 0.2s;
+}
+
+.voucher-unified-input-group .voucher-input:focus {
+    border-color: #ea580c;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.12);
+}
+
+.voucher-unified-input-group .btn-apply-voucher {
+    height: 38px;
+    padding: 0 16px;
+    font-size: 13px;
+    border-radius: 8px;
 }
 
 .voucher-input-group {
     display: flex;
-    gap: 8px;
-    margin-bottom: 10px;
+    gap: 6px;
+    margin-bottom: 8px;
 }
 
 .voucher-input {
     flex: 1;
-    padding: 10px 12px;
+    padding: 6px 10px;
     border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    font-size: 13.5px;
+    border-radius: 6px;
+    font-size: 12px;
     outline: none;
     font-weight: 600;
     letter-spacing: 0.5px;
+    height: 34px;
+    box-sizing: border-box;
 }
 
 .voucher-input:focus {
-    border-color: var(--accent);
+    border-color: #ea580c;
 }
 
 .btn-apply-voucher {
     background: #1e293b;
     color: white;
     border: none;
-    padding: 0 16px;
-    border-radius: 8px;
-    font-size: 13px;
+    padding: 0 12px;
+    height: 34px;
+    border-radius: 6px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
     transition: background 0.2s;
@@ -9117,44 +9272,206 @@ button, input {
     background: #0f172a;
 }
 
+.btn-apply-voucher.btn-apply-shipping {
+    background: #16a34a;
+}
+
+.btn-apply-voucher.btn-apply-shipping:hover {
+    background: #15803d;
+}
+
 .btn-apply-voucher:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
 
-.voucher-chips-wrap {
+.voucher-list-scrollable {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+    padding: 2px 1px;
 }
 
-.voucher-chip {
-    background: #f1f5f9;
-    border: 1px dashed #cbd5e1;
-    color: #475569;
-    padding: 3px 8px;
+.voucher-list-scrollable::-webkit-scrollbar {
+    width: 4px;
+}
+
+.voucher-list-scrollable::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+
+/* Thẻ voucher rút gọn (Compact Voucher Card) */
+.voucher-compact-card {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
     border-radius: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.voucher-chip:hover {
-    background: #fee2e2;
-    border-color: #f87171;
-    color: #b91c1c;
-}
-
-.applied-voucher-banner {
-    margin-top: 10px;
-    padding: 8px 12px;
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
-    border-radius: 8px;
+    padding: 8px 10px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
+    transition: all 0.15s ease;
+    box-sizing: border-box;
+}
+
+.voucher-compact-card:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+}
+
+.voucher-compact-card.is-best {
+    border: 1.5px solid #f97316;
+    background: #fffaf5;
+}
+
+.voucher-compact-card.is-applied {
+    border: 1.5px solid #10b981;
+    background: #f0fdf4;
+}
+
+.voucher-compact-card.is-ineligible {
+    opacity: 0.65;
+    background: #f8fafc;
+}
+
+.vcc-info-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.vcc-row-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    line-height: 1.25;
+}
+
+.vcc-code {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #1e293b;
+    background: #e2e8f0;
+    padding: 1px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+}
+
+.vcc-code.prod-code {
+    background: #fed7aa;
+    color: #9a3412;
+}
+
+.vcc-code.ship-code {
+    background: #bbf7d0;
+    color: #166534;
+}
+
+.vcc-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 175px;
+}
+
+.vcc-best-pill {
+    background: #ea580c;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+}
+
+.vcc-row-bot {
+    font-size: 11px;
+    line-height: 1.2;
+}
+
+.vcc-cond-ok {
+    color: #059669;
+    font-weight: 600;
+}
+
+.vcc-cond-missing {
+    color: #d97706;
+    font-weight: 600;
+}
+
+.vcc-action-col {
+    flex-shrink: 0;
+}
+
+.btn-vcc {
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 5px;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+    height: 28px;
+}
+
+.btn-vcc.btn-vcc-prod {
+    background: #ea580c;
+    color: #ffffff;
+}
+
+.btn-vcc.btn-vcc-prod:hover {
+    background: #c2410c;
+}
+
+.btn-vcc.btn-vcc-ship {
+    background: #16a34a;
+    color: #ffffff;
+}
+
+.btn-vcc.btn-vcc-ship:hover {
+    background: #15803d;
+}
+
+.btn-vcc.applied {
+    background: #10b981;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.btn-vcc.disabled {
+    background: #e2e8f0;
+    color: #94a3b8;
+    cursor: not-allowed;
+}
+
+.applied-voucher-banner {
+    margin-top: 6px;
+    margin-bottom: 6px;
+    padding: 6px 10px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    border-radius: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.applied-voucher-banner.shipping-applied-banner {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
 }
 
 .av-info {
@@ -9170,12 +9487,17 @@ button, input {
 }
 
 .av-info strong {
-    color: #15803d;
+    color: #1e293b;
     margin-right: 6px;
 }
 
 .av-info span {
-    color: #166534;
+    color: #ea580c;
+    font-weight: 600;
+}
+
+.shipping-applied-banner .av-info span {
+    color: #16a34a;
 }
 
 .btn-remove-voucher {
@@ -9201,6 +9523,53 @@ button, input {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    margin-bottom: 22px;
+}
+
+.applied-tag-inline {
+    background: #fff7ed;
+    color: #ea580c;
+    border: 1px solid #fed7aa;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 4px;
+}
+
+.applied-tag-inline.ship {
+    background: #f0fdf4;
+    color: #16a34a;
+    border: 1px solid #bbf7d0;
+}
+
+.price-row-shipping-discount .price-value {
+    color: #16a34a;
+    font-weight: 700;
+}
+
+.price-row-discount .price-value {
+    color: #ea580c;
+    font-weight: 700;
+}
+
+.savings-congrats-banner {
+    background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+    font-size: 12.5px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.savings-congrats-banner strong {
+    color: #047857;
+    font-weight: 800;
+}
     margin-bottom: 22px;
 }
 
@@ -10560,13 +10929,14 @@ button, input {
     position: absolute;
     top: 12px;
     right: 12px;
-    z-index: 3;
+    z-index: 4;
     width: 36px;
     height: 36px;
     border-radius: 50%;
     border: none;
     background: rgba(255, 255, 255, 0.95);
     color: #64748b;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
     font-size: 16px;
     cursor: pointer;
     display: flex;

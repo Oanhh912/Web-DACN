@@ -229,6 +229,10 @@ public class DataStore {
         memoryVouchers.add(new Voucher(4, "TRI_THUC", "Giảm 15% Sách Kỹ Năng & Tâm Lý", "Giảm 15% tối đa 50.000đ cho đơn hàng từ 100.000đ", "PERCENT", 15, 100000, 50000, "2026-01-01", "2026-12-31", true, 300, 15));
         memoryVouchers.add(new Voucher(5, "HETHAN", "Mã Giảm Giá Đã Hết Hạn (Để kiểm thử luồng 4)", "Mã mẫu kiểm thử lỗi hết hạn", "FIXED", 50000, 100000, 0, "2023-01-01", "2023-12-31", true, 100, 5));
         memoryVouchers.add(new Voucher(6, "CHUADUNG", "Mã Tạm Khóa (Để kiểm thử luồng 4)", "Mã mẫu kiểm thử lỗi chưa mở", "FIXED", 20000, 50000, 0, "2026-01-01", "2026-12-31", false, 100, 0));
+        memoryVouchers.add(new Voucher(8, "BTSPN35", "Ưu đãi đặc biệt giảm 35.000đ", "Giảm trực tiếp 35.000đ cho đơn từ 400.000đ", "FIXED", 35000, 400000, 0, "2026-01-01", "2026-12-31", true, 500, 0));
+        memoryVouchers.add(new Voucher(9, "BTSPN25", "Ưu đãi đặc biệt giảm 25.000đ", "Giảm trực tiếp 25.000đ cho đơn từ 300.000đ", "FIXED", 25000, 300000, 0, "2026-01-01", "2026-12-31", true, 500, 0));
+        memoryVouchers.add(new Voucher(10, "BTSPN50", "Ưu đãi đặc biệt giảm 50.000đ", "Giảm trực tiếp 50.000đ cho đơn từ 500.000đ", "FIXED", 50000, 500000, 0, "2026-01-01", "2026-12-31", true, 500, 0));
+        memoryVouchers.add(new Voucher(11, "FREESHIP29K", "Miễn phí vận chuyển 29.000đ", "Giảm 29.000đ phí giao hàng cho đơn từ 400.000đ", "FIXED", 29000, 400000, 0, "2026-01-01", "2026-12-31", true, 500, 0));
 
         // Khởi tạo phương thức thanh toán (PHUONG_THUC_TT)
         memoryPaymentMethods.add(new PaymentMethod(1, "COD", "Thanh toán tiền mặt khi nhận hàng (COD)", "Nhận sách, kiểm tra hàng rồi thanh toán cho shipper", true));

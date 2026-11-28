@@ -1439,10 +1439,11 @@
                                 <i class="fas fa-building-columns"></i> ${escapeHtml(book.publisher || 'NXB Hội Nhà Văn')}
                             </p>
                             <div class="book-rating-row">
-                                <div class="stars"><i class="fas fa-star"></i> <span>${rating}</span></div>
-                                <span class="review-count">(${reviewCount} đánh giá)</span>
+                                <div class="book-rating-group">
+                                    <div class="stars"><i class="fas fa-star"></i> <span>${rating}</span></div>
+                                    <span class="review-count">(${reviewCount} đánh giá)</span>
+                                </div>
                                 <span class="stock-pill ${stockPillClass}">${stockPillText}</span>
-                                ${soldHtml}
                             </div>
                             <div class="book-price-row">
                                 <div class="price-box">
