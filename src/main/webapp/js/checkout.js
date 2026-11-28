@@ -217,20 +217,23 @@ function renderAddressList() {
         const defaultBadge = addr.isDefault ? '<span class="badge-default-addr">Mặc định</span>' : '';
 
         return `
-            <label class="address-card-item ${activeClass}" id="addrCard_${addr.id}">
-                <input type="radio" name="selectedAddress" value="${addr.id}" ${isChecked} onchange="selectAddress(${addr.id})">
+            <div class="address-card-item ${activeClass}" id="addrCard_${addr.id}" onclick="selectAddress(${addr.id})">
+                <input type="radio" name="selectedAddress" value="${addr.id}" ${isChecked} tabindex="-1">
                 <div class="addr-card-content">
                     <div class="addr-header-row">
                         <strong class="addr-recipient-name">${escapeHtml(addr.recipientName)}</strong>
                         <span class="addr-phone"><i class="fas fa-phone"></i> ${escapeHtml(addr.phone)}</span>
                         ${defaultBadge}
+                        <button type="button" class="btn-edit-addr" onclick="event.stopPropagation(); openEditAddressModal(${addr.id})" title="Chỉnh sửa địa chỉ này">
+                            <i class="fas fa-pen-to-square"></i> Sửa
+                        </button>
                     </div>
                     <div class="addr-full-text">
                         <i class="fas fa-map-pin"></i> ${escapeHtml(addr.fullAddress)}
                     </div>
                 </div>
                 <div class="addr-check-indicator"><i class="fas fa-circle-check"></i></div>
-            </label>
+            </div>
         `;
     }).join('');
 }
@@ -242,7 +245,11 @@ function selectAddress(addressId) {
     checkoutState.selectedAddressId = addressId;
     document.querySelectorAll('.address-card-item').forEach(el => el.classList.remove('active'));
     const target = document.getElementById(`addrCard_${addressId}`);
-    if (target) target.classList.add('active');
+    if (target) {
+        target.classList.add('active');
+        const radio = target.querySelector('input[type="radio"]');
+        if (radio) radio.checked = true;
+    }
 }
 
 /**
@@ -1186,12 +1193,32 @@ function openAddAddressModal() {
     const backdrop = document.getElementById('addAddressModalBackdrop');
     if (typeof hideAddressModalAlert === 'function') hideAddressModalAlert();
     if (typeof clearAddressInputErrors === 'function') clearAddressInputErrors();
+
+    // Reset ID về rỗng (chế độ thêm mới)
+    const editIdEl = document.getElementById('editAddressId');
+    if (editIdEl) editIdEl.value = '';
+
+    // Cập nhật tiêu đề modal và nút lưu
+    const titleTextEl = document.getElementById('addressModalTitleText');
+    if (titleTextEl) titleTextEl.textContent = 'Thêm Địa Chỉ Nhận Hàng Mới';
+    const btnSaveText = document.getElementById('btnSaveAddressText');
+    if (btnSaveText) btnSaveText.textContent = 'Lưu Địa Chỉ';
+
+    // Xóa sạch giá trị form
+    const nameInput = document.getElementById('newAddrName');
+    const phoneInput = document.getElementById('newAddrPhone');
+    const detailInput = document.getElementById('newAddrDetail');
+    const isDefaultInput = document.getElementById('newAddrIsDefault');
+
+    if (nameInput) nameInput.value = '';
+    if (phoneInput) phoneInput.value = '';
+    if (detailInput) detailInput.value = '';
+    if (isDefaultInput) isDefaultInput.checked = (!checkoutState.addresses || checkoutState.addresses.length === 0);
+
     if (modal) {
         modal.style.display = 'block';
         initAddressDropdowns();
         // Tự động điền trước thông tin người dùng nếu các trường còn trống
-        const nameInput = document.getElementById('newAddrName');
-        const phoneInput = document.getElementById('newAddrPhone');
         if (nameInput && !nameInput.value && checkoutState.user && checkoutState.user.fullName) {
             nameInput.value = checkoutState.user.fullName;
         }
@@ -1202,10 +1229,121 @@ function openAddAddressModal() {
     if (backdrop) backdrop.style.display = 'block';
 }
 
+/**
+ * Modal chỉnh sửa địa chỉ nhận hàng hiện có
+ */
+function openEditAddressModal(addrId) {
+    if (!checkoutState.addresses || checkoutState.addresses.length === 0) {
+        showToast('Không có dữ liệu địa chỉ để sửa!');
+        return;
+    }
+
+    const addr = checkoutState.addresses.find(a => a.id === addrId);
+    if (!addr) {
+        showToast('Không tìm thấy thông tin địa chỉ cần chỉnh sửa!');
+        return;
+    }
+
+    const modal = document.getElementById('addAddressModal');
+    const backdrop = document.getElementById('addAddressModalBackdrop');
+    if (typeof hideAddressModalAlert === 'function') hideAddressModalAlert();
+    if (typeof clearAddressInputErrors === 'function') clearAddressInputErrors();
+
+    // Gán ID địa chỉ đang chỉnh sửa
+    const editIdEl = document.getElementById('editAddressId');
+    if (editIdEl) editIdEl.value = addr.id;
+
+    // Cập nhật tiêu đề modal và nút lưu
+    const titleTextEl = document.getElementById('addressModalTitleText');
+    if (titleTextEl) titleTextEl.textContent = 'Chỉnh Sửa Địa Chỉ Nhận Hàng';
+    const btnSaveText = document.getElementById('btnSaveAddressText');
+    if (btnSaveText) btnSaveText.textContent = 'Cập Nhật Địa Chỉ';
+
+    // Điền dữ liệu cơ bản
+    const nameInput = document.getElementById('newAddrName');
+    const phoneInput = document.getElementById('newAddrPhone');
+    const detailInput = document.getElementById('newAddrDetail');
+    const isDefaultInput = document.getElementById('newAddrIsDefault');
+
+    if (nameInput) nameInput.value = addr.recipientName || '';
+    if (phoneInput) phoneInput.value = addr.phone || '';
+    if (detailInput) detailInput.value = addr.addressDetail || '';
+    if (isDefaultInput) isDefaultInput.checked = !!addr.isDefault;
+
+    // Khởi tạo danh sách Tỉnh/Thành phố
+    initAddressDropdowns();
+
+    const provSelect = document.getElementById('newAddrProvince');
+    const distSelect = document.getElementById('newAddrDistrict');
+    const wardSelect = document.getElementById('newAddrWard');
+
+    if (provSelect && addr.province) {
+        provSelect.value = addr.province;
+        onProvinceChange(); // Đổ danh sách quận/huyện theo tỉnh
+
+        if (distSelect && addr.district) {
+            // Chuẩn hóa tên district cũ (nếu từng là "Thành phố trung tâm" thì đổi thành "TP. Bắc Giang")
+            let targetDistrict = addr.district;
+            if (addr.province === 'Bắc Giang' && targetDistrict === 'Thành phố trung tâm') {
+                targetDistrict = 'TP. Bắc Giang';
+            }
+            distSelect.value = targetDistrict;
+
+            // Nếu dropdown chưa có lựa chọn này, tự tạo thêm option để giữ dữ liệu
+            if (!distSelect.value) {
+                const opt = document.createElement('option');
+                opt.value = targetDistrict;
+                opt.textContent = targetDistrict;
+                distSelect.appendChild(opt);
+                distSelect.value = targetDistrict;
+            }
+
+            onDistrictChange(); // Đổ danh sách phường/xã theo quận/huyện
+
+            if (wardSelect && addr.ward) {
+                wardSelect.value = addr.ward;
+                // Nếu dropdown chưa có phường/xã này, tự tạo option
+                if (!wardSelect.value) {
+                    const opt = document.createElement('option');
+                    opt.value = addr.ward;
+                    opt.textContent = addr.ward;
+                    wardSelect.appendChild(opt);
+                    wardSelect.value = addr.ward;
+                }
+            }
+        }
+    }
+
+    if (modal) modal.style.display = 'block';
+    if (backdrop) backdrop.style.display = 'block';
+}
+
 /* ==========================================================================
-   DỮ LIỆU CÁC TỈNH/THÀNH PHỐ, QUẬN/HUYỆN, PHƯỜNG/XÃ VIỆT NAM (DROPDOWN CHỌN LỰA)
+   DỮ LIỆU CÁC TỈNH/THÀNH PHỐ, QUẬN/HUYỆN, PHƯỜNG/XÃ CHUẨN XÁC VIỆT NAM
    ========================================================================== */
 const VN_LOCATIONS = {
+    "Bắc Giang": {
+        "TP. Bắc Giang": ["Phường Dĩnh Kế", "Phường Hoàng Văn Thụ", "Phường Lê Lợi", "Phường Mỹ Độ", "Phường Ngô Quyền", "Phường Song Mai", "Phường Thọ Xương", "Phường Trần Nguyên Hãn", "Phường Trần Phú", "Phường Xương Giang", "Phường Đa Mai", "Xã Dĩnh Trì", "Xã Đồng Sơn", "Xã Song Khê", "Xã Tân Mỹ", "Xã Tân Tiến"],
+        "Thị xã Việt Yên": ["Phường Bích Động", "Phường Nếnh", "Phường Tăng Tiến", "Phường Hồng Thái", "Phường Quảng Minh", "Phường Ninh Sơn", "Phường Vân Trung", "Phường Quang Châu", "Phường Tự Lạn", "Xã Hương Mai", "Xã Minh Đức", "Xã Nghĩa Trung", "Xã Tiên Sơn", "Xã Trung Sơn", "Xã Thượng Lan", "Xã Vân Hà", "Xã Việt Tiến"],
+        "Huyện Hiệp Hòa": ["Thị trấn Thắng", "Thị trấn Bắc Lý", "Xã Châu Minh", "Xã Đoan Bái", "Xã Danh Thắng", "Xã Đông Lỗ", "Xã Đồng Tân", "Xã Hòa Sơn", "Xã Hợp Thịnh", "Xã Hùng Sơn", "Xã Hương Lâm", "Xã Lương Phong", "Xã Mai Đình", "Xã Mai Trung", "Xã Ngọc Sơn", "Xã Quang Minh", "Xã Thái Sơn", "Xã Thanh Vân", "Xã Thường Thắng", "Xã Xuân Cẩm"],
+        "Huyện Lạng Giang": ["Thị trấn Vôi", "Thị trấn Kép", "Xã An Hà", "Xã Dương Đức", "Xã Đại Lâm", "Xã Đào Mỹ", "Xã Hương Lạc", "Xã Hương Sơn", "Xã Mỹ Hà", "Xã Mỹ Thái", "Xã Nghĩa Hòa", "Xã Nghĩa Hưng", "Xã Quang Thịnh", "Xã Tân Dĩnh", "Xã Tân Hưng", "Xã Tân Thanh", "Xã Thái Đào", "Xã Tiên Lục", "Xã Xuân Hương", "Xã Yên Mỹ"],
+        "Huyện Lục Nam": ["Thị trấn Đồi Ngô", "Thị trấn Phương Sơn", "Xã Bảo Đài", "Xã Bảo Sơn", "Xã Bình Sơn", "Xã Cẩm Lý", "Xã Chu Điện", "Xã Cương Sơn", "Xã Đan Hội", "Xã Đông Hưng", "Xã Đông Phú", "Xã Huyền Sơn", "Xã Khám Lạng", "Xã Lan Mẫu", "Xã Lục Sơn", "Xã Nghĩa Phương", "Xã Tam Dị", "Xã Thanh Lâm", "Xã Tiên Nha", "Xã Trường Giang", "Xã Trường Sơn", "Xã Vô Tranh", "Xã Vũ Xá", "Xã Yên Sơn"],
+        "Huyện Lục Ngạn": ["Thị trấn Chũ", "Xã Biển Động", "Xã Biên Sơn", "Xã Cấm Sơn", "Xã Đèo Gia", "Xã Đồng Cốc", "Xã Giáp Sơn", "Xã Hộ Đáp", "Xã Hồng Giang", "Xã Kiên Lao", "Xã Kiên Thành", "Xã Kim Sơn", "Xã Mỹ An", "Xã Nam Dương", "Xã Phì Điền", "Xã Phong Minh", "Xã Phong Vân", "Xã Phú Nhuận", "Xã Quý Sơn", "Xã Sa Lý", "Xã Sơn Hải", "Xã Tân Hoa", "Xã Tân Lập", "Xã Tân Mộc", "Xã Tân Quang", "Xã Tân Sơn", "Xã Thanh Hải", "Xã Trù Hựu"],
+        "Huyện Tân Yên": ["Thị trấn Cao Thượng", "Thị trấn Nhã Nam", "Xã An Dương", "Xã Cao Xá", "Xã Đại Hóa", "Xã Hợp Đức", "Xã Lam Cốt", "Xã Lan Giới", "Xã Liên Chung", "Xã Liên Sơn", "Xã Ngọc Châu", "Xã Ngọc Lý", "Xã Ngọc Thiện", "Xã Ngọc Vân", "Xã Phúc Hòa", "Xã Phúc Sơn", "Xã Quang Tiến", "Xã Quế Nham", "Xã Song Vân", "Xã Tân Trung", "Xã Việt Lập", "Xã Việt Ngọc"],
+        "Huyện Yên Dũng": ["Thị trấn Nham Biền", "Thị trấn Tân An", "Xã Cảnh Thụy", "Xã Đồng Phúc", "Xã Đồng Việt", "Xã Đức Giang", "Xã Hương Gián", "Xã Lãng Ngâm", "Xã Lão Hộ", "Xã Nội Hoàng", "Xã Quỳnh Sơn", "Xã Tiền Phong", "Xã Trí Yên", "Xã Tư Mại", "Xã Xuân Phú", "Xã Yên Lư"],
+        "Huyện Yên Thế": ["Thị trấn Phồn Xương", "Thị trấn Bố Hạ", "Xã An Thượng", "Xã Canh Nậu", "Xã Đồng Hưu", "Xã Đồng Kỳ", "Xã Đồng Lạc", "Xã Đồng Tâm", "Xã Đồng Tiến", "Xã Đồng Vương", "Xã Hương Vĩ", "Xã Tam Hiệp", "Xã Tam Tiến", "Xã Tân Hiệp", "Xã Tân Sỏi", "Xã Tiến Thắng", "Xã Xuân Lương"],
+        "Huyện Sơn Động": ["Thị trấn An Châu", "Thị trấn Tây Yên Tử", "Xã An Bá", "Xã An Lạc", "Xã Cẩm Đàn", "Xã Dương Hưu", "Xã Giáo Liêm", "Xã Hữu Sản", "Xã Lệ Viễn", "Xã Long Sơn", "Xã Phúc Sơn", "Xã Tuấn Đạo", "Xã Vân Sơn", "Xã Vĩnh An", "Xã Yên Định"]
+    },
+    "Bắc Ninh": {
+        "TP. Bắc Ninh": ["Phường Đại Phúc", "Phường Đáp Cầu", "Phường Hạp Lĩnh", "Phường Khắc Niệm", "Phường Khúc Xuyên", "Phường Kinh Bắc", "Phường Ninh Xá", "Phường Suối Hoa", "Phường Thị Cầu", "Phường Tiền An", "Phường Vạn An", "Phường Vân Dương", "Phường Vệ An", "Phường Võ Cường", "Phường Vũ Ninh"],
+        "TP. Từ Sơn": ["Phường Châu Khê", "Phường Đình Bảng", "Phường Đồng Kỵ", "Phường Đông Ngàn", "Phường Đồng Nguyên", "Phường Hương Mạc", "Phường Phù Chẩn", "Phường Phù Khê", "Phường Tân Hồng", "Phường Trang Hạ"],
+        "Thị xã Thuận Thành": ["Phường Hồ", "Phường An Bình", "Phường Gia Đông", "Phường Hà Mãn", "Phường Ninh Xá", "Phường Song Hồ", "Phường Thanh Khương", "Phường Trạm Lộ", "Phường Trí Quả", "Phường Xuân Lâm"],
+        "Thị xã Quế Võ": ["Phường Phố Mới", "Phường Bằng An", "Phường Bồng Lai", "Phường Cách Bi", "Phường Đại Xuân", "Phường Nhân Hòa", "Phường Phương Liễu", "Phường Phượng Mao", "Phường Quế Tân", "Phường Việt Hùng"],
+        "Huyện Yên Phong": ["Thị trấn Chờ", "Xã Dũng Liệt", "Xã Đông Phong", "Xã Đông Thọ", "Xã Đông Tiến", "Xã Hòa Tiến", "Xã Long Châu", "Xã Tam Đa", "Xã Tam Giang", "Xã Thụy Hòa", "Xã Trung Nghĩa", "Xã Văn Môn", "Xã Yên Phụ", "Xã Yên Trung"],
+        "Huyện Tiên Du": ["Thị trấn Lim", "Xã Cảnh Hưng", "Xã Đại Đồng", "Xã Hoàn Sơn", "Xã Lạc Vệ", "Xã Liên Bão", "Xã Minh Đạo", "Xã Nội Duệ", "Xã Phật Tích", "Xã Phú Lâm", "Xã Tân Chi", "Xã Tri Phương", "Xã Việt Đoàn"],
+        "Huyện Gia Bình": ["Thị trấn Gia Bình", "Xã Bình Dương", "Xã Cao Đức", "Xã Đại Bái", "Xã Đại Lai", "Xã Đông Cứu", "Xã Giang Sơn", "Xã Lãng Ngâm", "Xã Nhân Thắng", "Xã Quỳnh Phú", "Xã Song Giang", "Xã Thái Bảo", "Xã Vạn Ninh", "Xã Xuân Lai"],
+        "Huyện Lương Tài": ["Thị trấn Thứa", "Xã An Thịnh", "Xã Bình Định", "Xã Lai Hạ", "Xã Lâm Thao", "Xã Minh Tân", "Xã Mỹ Hương", "Xã Phú Hòa", "Xã Phú Lương", "Xã Quảng Phú", "Xã Tân Lãng", "Xã Trung Chính", "Xã Trung Kênh", "Xã Trừng Xá"]
+    },
     "Hà Nội": {
         "Cầu Giấy": ["Phường Dịch Vọng", "Phường Dịch Vọng Hậu", "Phường Mai Dịch", "Phường Nghĩa Đô", "Phường Nghĩa Tân", "Phường Quan Hoa", "Phường Trung Hòa", "Phường Yên Hòa"],
         "Ba Đình": ["Phường Cống Vị", "Phường Điện Biên", "Phường Đội Cấn", "Phường Giảng Võ", "Phường Kim Mã", "Phường Liễu Giai", "Phường Ngọc Hà", "Phường Phúc Xá", "Phường Trúc Bạch", "Phường Vĩnh Phúc"],
@@ -1223,7 +1361,7 @@ const VN_LOCATIONS = {
     },
     "TP. Hồ Chí Minh": {
         "Quận 1": ["Phường Bến Nghé", "Phường Bến Thành", "Phường Cầu Kho", "Phường Cầu Ông Lãnh", "Phường Cô Giang", "Phường Đa Kao", "Phường Nguyễn Cư Trinh", "Phường Nguyễn Thái Bình", "Phường Phạm Ngũ Lão", "Phường Tân Định"],
-        "TP. Thủ Đức": ["Phường An Khánh", "Phường An Phú", "Phường Bình Thọ", "Phường Hiệp Phú", "Phường Linh Trung", "Phường Linh Xuân", "Phường Phước Long A", "Phường Phước Long B", "Phường Tăng Nhơn Phú A", "Phường Thảo Điền", "Phường Thủ Thạc"],
+        "TP. Thủ Đức": ["Phường An Khánh", "Phường An Phú", "Phường Bình Thọ", "Phường Hiệp Phú", "Phường Linh Trung", "Phường Linh Xuân", "Phường Phước Long A", "Phường Phước Long B", "Phường Tăng Nhơn Phú A", "Phường Thảo Điền", "Phường Tam Bình"],
         "Quận 3": ["Phường 1", "Phường 2", "Phường 3", "Phường 4", "Phường 5", "Phường Võ Thị Sáu"],
         "Quận 5": ["Phường 1", "Phường 2", "Phường 3", "Phường 4", "Phường 5", "Phường 6", "Phường 7", "Phường 8", "Phường 9", "Phường 10", "Phường 11", "Phường 12"],
         "Quận 7": ["Phường Bình Thuận", "Phường Phú Mỹ", "Phường Phú Thuận", "Phường Tân Hưng", "Phường Tân Kiểng", "Phường Tân Phong", "Phường Tân Quy"],
@@ -1246,20 +1384,49 @@ const VN_LOCATIONS = {
     "Hải Phòng": {
         "Hồng Bàng": ["Phường Hoàng Văn Thụ", "Phường Minh Khai", "Phường Phan Bội Châu", "Phường Quán Toan", "Phường Thượng Lý"],
         "Ngô Quyền": ["Phường Cầu Đất", "Phường Đằng Giang", "Phường Đông Khê", "Phường Lạch Tray", "Phường Máy Tơ"],
-        "Lê Chân": ["Phường An Biên", "Phường Cát Dài", "Phường Dư Hàng", "Phường Kênh Dương", "Phường Niệm Nghĩa"]
+        "Lê Chân": ["Phường An Biên", "Phường Cát Dài", "Phường Dư Hàng", "Phường Kênh Dương", "Phường Niệm Nghĩa"],
+        "Hải An": ["Phường Cát Bi", "Phường Đằng Hải", "Phường Đằng Lâm", "Phường Đông Hải 1", "Phường Đông Hải 2", "Phường Nam Hải", "Phường Thành Tô", "Phường Tràng Cát"],
+        "Kiến An": ["Phường Bắc Sơn", "Phường Đồng Hòa", "Phường Nam Sơn", "Phường Ngọc Sơn", "Phường Phù Liễn", "Phường Quán Trữ", "Phường Trần Thành Ngọ", "Phường Văn Đẩu"],
+        "Thủy Nguyên": ["Thị trấn Núi Đèo", "Thị trấn Minh Đức", "Xã An Lư", "Xã Hoa Động", "Xã Hoàng Động", "Xã Kiền Bái", "Xã Lâm Động", "Xã Lập Lễ", "Xã Thủy Đường"]
     },
     "Cần Thơ": {
         "Ninh Kiều": ["Phường An Bình", "Phường An Cư", "Phường An Hòa", "Phường An Khánh", "Phường An Nghiệp", "Phường Cái Khế", "Phường Tân An", "Phường Thới Bình", "Phường Xuân Khánh"],
-        "Bình Thủy": ["Phường An Thới", "Phường Bình Thủy", "Phường Bùi Hữu Nghĩa", "Phường Long Hòa", "Phường Long Tuyền", "Phường Trà Nóc"]
+        "Bình Thủy": ["Phường An Thới", "Phường Bình Thủy", "Phường Bùi Hữu Nghĩa", "Phường Long Hòa", "Phường Long Tuyền", "Phường Trà Nóc"],
+        "Cái Răng": ["Phường Ba Láng", "Phường Hưng Phú", "Phường Hưng Thạnh", "Phường Lê Bình", "Phường Phú Thứ", "Phường Tân Phú", "Phường Yên Châu"]
+    },
+    "Quảng Ninh": {
+        "TP. Hạ Long": ["Phường Bạch Đằng", "Phường Bãi Cháy", "Phường Cao Thắng", "Phường Cao Xanh", "Phường Hà Khẩu", "Phường Hà Lầm", "Phường Hà Phong", "Phường Hà Trung", "Phường Hà Tu", "Phường Hoành Bồ", "Phường Hùng Thắng", "Phường Hồng Gai", "Phường Hồng Hà", "Phường Hồng Hải", "Phường Trần Hưng Đạo", "Phường Tuần Châu", "Phường Việt Hưng", "Phường Yết Kiêu"],
+        "TP. Cẩm Phả": ["Phường Cẩm Bình", "Phường Cẩm Đông", "Phường Cẩm Phú", "Phường Cẩm Sơn", "Phường Cẩm Tây", "Phường Cẩm Thạch", "Phường Cẩm Thành", "Phường Cẩm Thịnh", "Phường Cẩm Trung", "Phường Cửa Ông", "Phường Mông Dương", "Phường Quang Hanh"],
+        "TP. Uông Bí": ["Phường Bắc Sơn", "Phường Nam Khê", "Phường Phương Đông", "Phường Phương Nam", "Phường Quang Trung", "Phường Thanh Sơn", "Phường Trưng Vương", "Phường Vàng Danh", "Phường Yên Thanh"],
+        "TP. Móng Cái": ["Phường Bình Ngọc", "Phường Hải Hòa", "Phường Hải Yên", "Phường Ka Long", "Phường Ninh Dương", "Phường Trà Cổ", "Phường Trần Phú"],
+        "Thị xã Quảng Yên": ["Phường Cộng Hòa", "Phường Đông Mai", "Phường Hà An", "Phường Minh Thành", "Phường Nam Hòa", "Phường Phong Cốc", "Phường Phong Hải", "Phường Quảng Yên", "Phường Tân An", "Phường Yên Giang", "Phường Yên Hải"]
+    },
+    "Hải Dương": {
+        "TP. Hải Dương": ["Phường Ái Quốc", "Phường Bình Hàn", "Phường Cẩm Thượng", "Phường Hải Tân", "Phường Lê Thanh Nghị", "Phường Nam Đồng", "Phường Ngọc Châu", "Phường Nguyễn Trãi", "Phường Nhị Châu", "Phường Quang Trung", "Phường Tân Bình", "Phường Tân Hưng", "Phường Thạch Khôi", "Phường Thanh Bình", "Phường Trần Hưng Đạo", "Phường Trần Phú", "Phường Tứ Minh", "Phường Việt Hòa"],
+        "TP. Chí Linh": ["Phường An Lạc", "Phường Bến Tắm", "Phường Cổ Thành", "Phường Cộng Hòa", "Phường Đồng Lạc", "Phường Hoàng Tân", "Phường Hoàng Tiến", "Phường Phả Lại", "Phường Sao Đỏ", "Phường Tân Dân", "Phường Thái Học", "Phường Văn An", "Phường Văn Đức"],
+        "Thị xã Kinh Môn": ["Phường An Lưu", "Phường An Phụ", "Phường An Sinh", "Phường Duy Tân", "Phường Hiến Thành", "Phường Hiệp An", "Phường Hiệp Sơn", "Phường Long Xuyên", "Phường Minh Tân", "Phường Phú Thứ", "Phường Tân Dân", "Phường Thái Thịnh", "Phường Thất Hùng"]
+    },
+    "Hưng Yên": {
+        "TP. Hưng Yên": ["Phường An Tảo", "Phường Hiến Nam", "Phường Hồng Châu", "Phường Lam Sơn", "Phường Lê Lợi", "Phường Minh Khai", "Phường Quang Trung"],
+        "Thị xã Mỹ Hào": ["Phường Bạch Sam", "Phường Bần Yên Nhân", "Phường Dị Sử", "Phường Nhân Hòa", "Phường Phan Đình Phùng", "Phường Phùng Chí Kiên", "Xã Cẩm Xá", "Xã Dương Quang", "Xã Hòa Phong", "Xã Hưng Long", "Xã Ngọc Lâm", "Xã Xuân Dục"],
+        "Huyện Văn Giang": ["Thị trấn Văn Giang", "Xã Cửu Cao", "Xã Liên Nghĩa", "Xã Long Hưng", "Xã Mễ Sở", "Xã Nghĩa Trụ", "Xã Phụng Công", "Xã Tân Tiến", "Xã Thắng Lợi", "Xã Vĩnh Khúc", "Xã Xuân Quan"]
+    },
+    "Thái Nguyên": {
+        "TP. Thái Nguyên": ["Phường Cam Giá", "Phường Chùa Hang", "Phường Đồng Bẩm", "Phường Đồng Quang", "Phường Gia Sàng", "Phường Hoàng Văn Thụ", "Phường Phan Đình Phùng", "Phường Quang Trung", "Phường Quang Vinh", "Phường Tân Lập", "Phường Tân Long", "Phường Tân Thành", "Phường Tân Thịnh", "Phường Thịnh Đán", "Phường Tích Lương", "Phường Trung Thành", "Phường Túc Duyên"],
+        "TP. Sông Công": ["Phường Bách Quang", "Phường Cải Đan", "Phường Châu Sơn", "Phường Lương Sơn", "Phường Mỏ Chè", "Phường Phố Cò", "Phường Thắng Lợi"],
+        "TP. Phổ Yên": ["Phường Ba Hàng", "Phường Bãi Bông", "Phường Bắc Sơn", "Phường Đắc Sơn", "Phường Đông Cao", "Phường Đồng Tiến", "Phường Hồng Tiến", "Phường Nam Tiến", "Phường Tân Hương", "Phường Tân Phú", "Phường Thuận Thành", "Phường Tiên Phong", "Phường Trung Thành"]
     },
     "Bình Dương": {
-        "TP. Thủ Dầu Một": ["Phường Chánh Nghĩa", "Phường Định Hòa", "Phường Hiệp Thành", "Phường Phú Cường", "Phường Phú Hòa", "Phường Phú Lợi", "Phường Phú Mỹ", "Phường Tân An"],
+        "TP. Thủ Dầu Một": ["Phường Chánh Nghĩa", "Phường Định Hòa", "Phường Hiệp Thành", "Phường Phú Cường", "Phường Phú Hòa", "Phường Phú Lợi", "Phường Phú Mỹ", "Phường Tân An", "Phường Tương Bình Hiệp"],
         "TP. Dĩ An": ["Phường An Bình", "Phường Bình An", "Phường Bình Thắng", "Phường Dĩ An", "Phường Đông Hòa", "Phường Tân Bình", "Phường Tân Đông Hiệp"],
-        "TP. Thuận An": ["Phường An Phú", "Phường Bình Hòa", "Phường Bình Nhâm", "Phường Lái Thiêu", "Phường Vĩnh Phú"]
+        "TP. Thuận An": ["Phường An Phú", "Phường Bình Chuẩn", "Phường Bình Hòa", "Phường Bình Nhâm", "Phường Hưng Định", "Phường Lái Thiêu", "Phường Thuận Giao", "Phường Vĩnh Phú"],
+        "TP. Tân Uyên": ["Phường Hội Nghĩa", "Phường Khánh Bình", "Phường Phú Chánh", "Phường Tân Hiệp", "Phường Tân Phước Khánh", "Phường Tân Vĩnh Hiệp", "Phường Thái Hòa", "Phường Thạnh Phước", "Phường Uyên Hưng", "Phường Vĩnh Tân"],
+        "TP. Bến Cát": ["Phường An Điền", "Phường An Tây", "Phường Chánh Phú Hòa", "Phường Hòa Lợi", "Phường Mỹ Phước", "Phường Tân Định", "Phường Thới Hòa"]
     },
     "Đồng Nai": {
-        "TP. Biên Hòa": ["Phường An Bình", "Phường Bửu Long", "Phường Hố Nai", "Phường Quyết Thắng", "Phường Tân Hiệp", "Phường Tân Phong", "Phường Tân Tiến", "Phường Trảng Dài", "Phường Trung Dũng"],
-        "TP. Long Khánh": ["Phường Xuân An", "Phường Xuân Bình", "Phường Xuân Hòa", "Phường Xuân Trung"]
+        "TP. Biên Hòa": ["Phường An Bình", "Phường Bửu Long", "Phường Hố Nai", "Phường Quyết Thắng", "Phường Tân Hiệp", "Phường Tân Phong", "Phường Tân Tiến", "Phường Trảng Dài", "Phường Trung Dũng", "Phường Tam Hiệp", "Phường Long Bình"],
+        "TP. Long Khánh": ["Phường Bảo Vinh", "Phường Bàu Sen", "Phường Phú Bình", "Phường Suối Tre", "Phường Xuân An", "Phường Xuân Bình", "Phường Xuân Hòa", "Phường Xuân Trung", "Phường Xuân Thanh"],
+        "Huyện Long Thành": ["Thị trấn Long Thành", "Xã An Phước", "Xã Bàu Cạn", "Xã Bình An", "Xã Bình Sơn", "Xã Cẩm Đường", "Xã Lộc An", "Xã Long An", "Xã Long Đức", "Xã Long Phước", "Xã Phước Bình", "Xã Phước Thái", "Xã Tam An", "Xã Tân Hiệp"]
     }
 };
 
@@ -1312,8 +1479,16 @@ function onProvinceChange() {
     if (VN_LOCATIONS[provName]) {
         districts = Object.keys(VN_LOCATIONS[provName]);
     } else {
-        // Fallback danh sách quận huyện chuẩn cho các tỉnh khác
-        districts = ["Thành phố trung tâm", "Thị xã trung tâm", "Huyện 1", "Huyện 2", "Huyện 3", "Huyện 4", "Huyện 5"];
+        // Fallback danh sách quận huyện chuẩn theo tên tỉnh
+        const cleanName = provName.replace(/^(Tỉnh|TP\.|Thành phố)\s+/i, '').trim();
+        districts = [
+            `TP. ${cleanName}`,
+            `Thị xã ${cleanName}`,
+            `Huyện ${cleanName} Đông`,
+            `Huyện ${cleanName} Tây`,
+            `Huyện ${cleanName} Nam`,
+            `Huyện ${cleanName} Bắc`
+        ];
     }
 
     districts.forEach(d => {
@@ -1342,7 +1517,12 @@ function onDistrictChange() {
         wards = VN_LOCATIONS[provName][distName];
     } else {
         // Fallback danh sách phường xã chuẩn
-        wards = ["Phường 1", "Phường 2", "Phường 3", "Phường 4", "Phường 5", "Xã Trung tâm", "Xã Tân Tiến", "Thị trấn trung tâm"];
+        const isTP = distName.startsWith('TP.') || distName.startsWith('Quận') || distName.startsWith('Thị xã');
+        if (isTP) {
+            wards = ["Phường 1", "Phường 2", "Phường 3", "Phường 4", "Phường 5", "Phường Trung Tâm", "Phường Tân Tiến", "Phường Hòa Bình"];
+        } else {
+            wards = ["Thị trấn Trung Tâm", "Xã Trung Tâm", "Xã Tân Tiến", "Xã Hòa Bình", "Xã Hưng Thịnh", "Xã Phú Cường", "Xã Minh Đức"];
+        }
     }
 
     wards.forEach(w => {
@@ -1412,6 +1592,9 @@ async function handleSaveNewAddress(e) {
     if (e && e.preventDefault) e.preventDefault();
     hideAddressModalAlert();
     clearAddressInputErrors();
+
+    const editIdEl = document.getElementById('editAddressId');
+    const addressId = editIdEl && editIdEl.value ? parseInt(editIdEl.value) : 0;
 
     const nameEl = document.getElementById('newAddrName');
     const phoneEl = document.getElementById('newAddrPhone');
@@ -1503,6 +1686,7 @@ async function handleSaveNewAddress(e) {
     if (btn) btn.disabled = true;
 
     const payload = {
+        id: addressId,
         recipientName,
         phone: cleanPhone,
         province,
@@ -1521,9 +1705,12 @@ async function handleSaveNewAddress(e) {
 
         const data = await res.json();
         if (data && data.success && data.address) {
-            showToast('Đã thêm địa chỉ nhận hàng thành công!');
+            const successMsg = addressId > 0 
+                ? 'Đã cập nhật địa chỉ nhận hàng thành công!' 
+                : 'Đã thêm địa chỉ nhận hàng thành công!';
+            showToast(successMsg);
             closeAddAddressModal();
-            // Tải lại danh sách địa chỉ và chọn địa chỉ mới
+            // Tải lại danh sách địa chỉ và chọn địa chỉ vừa cập nhật/thêm mới
             await loadCheckoutInfo();
             selectAddress(data.address.id);
         } else {

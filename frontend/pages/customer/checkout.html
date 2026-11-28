@@ -221,42 +221,89 @@
                             <!-- Render bằng JS từ cart -->
                         </div>
 
-                        <!-- BƯỚC 4: MÃ GIẢM GIÁ (MA_GIAM_GIA) -->
+                        <!-- BƯỚC 4: KHU VỰC ÁP DỤNG MÃ GIẢM GIÁ (1 Ô NHẬP DÙNG CHUNG) -->
                         <div class="voucher-box-section">
-                            <label class="form-label-bold"><i class="fas fa-ticket"></i> Mã giảm giá / Khuyến mãi:</label>
-                            <div class="voucher-input-group">
-                                <input type="text" id="voucherInput" class="voucher-input" 
-                                       placeholder="Nhập mã (VD: BOOKORA2026, TECH30...)" 
+                            <div class="voucher-section-header">
+                                <label class="form-label-bold">
+                                    <i class="fas fa-tags text-orange"></i> Mã Giảm Giá & Khuyến Mãi:
+                                </label>
+                                <span class="voucher-rule-badge">Dùng tối đa 2 mã / đơn</span>
+                            </div>
+                            <div class="voucher-rule-desc">
+                                <i class="fas fa-circle-info"></i> Áp dụng đồng thời <strong>1 mã sản phẩm</strong> + <strong>1 mã vận chuyển</strong>
+                            </div>
+
+                            <!-- Ô NHẬP DÙNG CHUNG CHO CẢ 2 LOẠI MÃ TỪ BÀN PHÍM -->
+                            <div class="voucher-unified-input-group">
+                                <input type="text" id="unifiedVoucherInput" class="voucher-input" 
+                                       placeholder="Nhập mã ưu đãi (VD: BTSPN35, FREESHIP...)" 
                                        autocomplete="off" style="text-transform: uppercase;">
-                                <button type="button" class="btn-apply-voucher" id="btnApplyVoucher" onclick="applyVoucherCode()">
+                                <button type="button" class="btn-apply-voucher" id="btnApplyUnifiedVoucher" onclick="applyUnifiedVoucher()">
                                     Áp dụng
-                                </button>
-                            </div>
-
-                            <!-- Gợi ý các mã giảm giá có thể dùng -->
-                            <div class="voucher-chips-wrap" id="voucherChipsWrap">
-                                <span class="voucher-chip" onclick="quickFillVoucher('BOOKORA2026')">BOOKORA2026 (-30K)</span>
-                                <span class="voucher-chip" onclick="quickFillVoucher('FREESHIP')">FREESHIP</span>
-                                <span class="voucher-chip" onclick="quickFillVoucher('TECH30')">TECH30 (-30%)</span>
-                                <span class="voucher-chip" onclick="quickFillVoucher('TRI_THUC')">TRI_THUC (-15%)</span>
-                            </div>
-
-                            <!-- Banner voucher đã áp dụng -->
-                            <div id="appliedVoucherBanner" class="applied-voucher-banner" style="display: none;">
-                                <div class="av-info">
-                                    <i class="fas fa-circle-check"></i>
-                                    <div>
-                                        <strong id="avCode">BOOKORA2026</strong>
-                                        <span id="avTitle">Đã giảm 30.000 đ</span>
-                                    </div>
-                                </div>
-                                <button type="button" class="btn-remove-voucher" onclick="removeVoucherCode()" title="Bỏ mã">
-                                    <i class="fas fa-times"></i>
                                 </button>
                             </div>
 
                             <!-- Thông báo lỗi voucher nếu có -->
                             <div id="voucherErrorMsg" class="voucher-error-msg" style="display: none;"></div>
+
+                            <!-- LOẠI 1: MÃ GIẢM GIÁ SẢN PHẨM -->
+                            <div class="voucher-category-card" id="productVoucherCard">
+                                <div class="vc-card-head">
+                                    <span class="vc-type-badge product-badge"><i class="fas fa-box-open"></i> Mã Giảm Giá Sản Phẩm</span>
+                                    <span class="vc-slot-status" id="productVoucherStatus">Chưa chọn mã</span>
+                                </div>
+
+                                <!-- Banner mã sản phẩm đã áp dụng -->
+                                <div id="appliedProductBanner" class="applied-voucher-banner" style="display: none;">
+                                    <div class="av-info">
+                                        <i class="fas fa-circle-check"></i>
+                                        <div>
+                                            <strong id="appliedProductCode">MÃ SẢN PHẨM</strong>
+                                            <span id="appliedProductTitle">Đã giảm 0 đ</span>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn-remove-voucher" onclick="removeSingleVoucher('PRODUCT')" title="Bỏ mã này">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+
+                                <div class="voucher-list-scrollable" id="productVoucherList">
+                                    <div style="font-size: 11.5px; color: #94a3b8; text-align: center; padding: 10px;">Đang tải mã giảm giá...</div>
+                                </div>
+                            </div>
+
+                            <!-- LOẠI 2: MÃ MIỄN PHÍ VẬN CHUYỂN -->
+                            <div class="voucher-category-card" id="shippingVoucherCard">
+                                <div class="vc-card-head">
+                                    <span class="vc-type-badge shipping-badge"><i class="fas fa-truck-fast"></i> Mã Giảm Phí Vận Chuyển</span>
+                                    <span class="vc-slot-status" id="shippingVoucherStatus">Chưa chọn mã</span>
+                                </div>
+
+                                <!-- Banner mã vận chuyển đã áp dụng -->
+                                <div id="appliedShippingBanner" class="applied-voucher-banner shipping-applied-banner" style="display: none;">
+                                    <div class="av-info">
+                                        <i class="fas fa-circle-check"></i>
+                                        <div>
+                                            <strong id="appliedShippingCode">FREESHIP</strong>
+                                            <span id="appliedShippingTitle">Miễn phí 30.000 đ</span>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn-remove-voucher" onclick="removeSingleVoucher('SHIPPING')" title="Bỏ mã này">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+
+                                <div class="voucher-list-scrollable" id="shippingVoucherList">
+                                    <div style="font-size: 11.5px; color: #94a3b8; text-align: center; padding: 10px;">Đang tải mã vận chuyển...</div>
+                                </div>
+                            </div>
+
+                            <!-- Giữ lại các input/banner ẩn để tương thích tuyệt đối -->
+                            <input type="hidden" id="voucherInput" value="">
+                            <input type="hidden" id="productVoucherInput" value="">
+                            <input type="hidden" id="shippingVoucherInput" value="">
+                            <div id="appliedVoucherBanner" style="display: none;"></div>
+                            <div id="voucherChipsWrap" style="display: none;"></div>
                         </div>
 
                         <!-- BƯỚC 5: TÍNH TIỀN CHI TIẾT (Backend tự tính lại) -->
@@ -265,21 +312,37 @@
                                 <span class="price-label">Tổng tiền hàng:</span>
                                 <span class="price-value" id="priceSubtotal">0 đ</span>
                             </div>
-                            <div class="price-row price-row-discount" id="priceDiscountRow" style="display: none;">
-                                <span class="price-label">Giảm giá voucher:</span>
-                                <span class="price-value" id="priceDiscount">-0 đ</span>
+                            <div class="price-row price-row-discount" id="priceProductDiscountRow" style="display: none;">
+                                <span class="price-label">
+                                    Giảm giá sản phẩm <span class="applied-tag-inline" id="tagProductDiscountCode"></span>:
+                                </span>
+                                <span class="price-value" id="priceProductDiscount">-0 đ</span>
                             </div>
                             <div class="price-row">
                                 <span class="price-label">
-                                    Phí vận chuyển:
-                                    <i class="fas fa-circle-question" title="Miễn phí vận chuyển cho đơn hàng từ 250.000đ" style="color: #94a3b8; font-size: 12px; margin-left: 4px;"></i>
+                                    Phí vận chuyển gốc:
+                                    <i class="fas fa-circle-question" title="Phí giao hàng tiêu chuẩn 30.000đ. Đơn từ 250.000đ được miễn phí vận chuyển." style="color: #94a3b8; font-size: 12px; margin-left: 4px;"></i>
                                 </span>
                                 <span class="price-value" id="priceShipping">30.000 đ</span>
+                            </div>
+                            <div class="price-row price-row-shipping-discount" id="priceShippingDiscountRow" style="display: none;">
+                                <span class="price-label">
+                                    Giảm phí vận chuyển <span class="applied-tag-inline ship" id="tagShippingDiscountCode"></span>:
+                                </span>
+                                <span class="price-value" id="priceShippingDiscount">-0 đ</span>
+                            </div>
+                            <div class="price-row price-row-discount" id="priceDiscountRow" style="display: none;">
+                                <span class="price-label">Tổng chiết khấu:</span>
+                                <span class="price-value" id="priceDiscount">-0 đ</span>
                             </div>
                             <div class="price-divider"></div>
                             <div class="price-row price-row-total">
                                 <span class="price-label-total">TỔNG THANH TOÁN:</span>
                                 <span class="price-value-total" id="priceGrandTotal">0 đ</span>
+                            </div>
+                            <!-- Banner chúc mừng tiết kiệm -->
+                            <div class="savings-congrats-banner" id="savingsCongratsBanner" style="display: none;">
+                                <i class="fas fa-wand-magic-sparkles"></i> Bạn đã tiết kiệm được <strong id="savingsTotalAmount">0 đ</strong> cho đơn hàng này!
                             </div>
                             <div class="price-vat-note">(Đã bao gồm thuế VAT và phí đóng gói sách cẩn thận)</div>
                         </div>
@@ -305,10 +368,11 @@
     <div class="modal-backdrop-custom" id="addAddressModalBackdrop" style="display: none;" onclick="closeAddAddressModal()"></div>
     <div class="address-modal-dialog" id="addAddressModal" style="display: none;">
         <div class="modal-header-custom">
-            <h4><i class="fas fa-map-location-dot"></i> Thêm Địa Chỉ Nhận Hàng Mới</h4>
+            <h4><i class="fas fa-map-location-dot"></i> <span id="addressModalTitleText">Thêm Địa Chỉ Nhận Hàng Mới</span></h4>
             <button type="button" class="btn-close-modal" onclick="closeAddAddressModal()">&times;</button>
         </div>
         <form novalidate onsubmit="handleSaveNewAddress(event)">
+            <input type="hidden" id="editAddressId" value="">
             <div class="modal-body-custom">
                 <div class="address-modal-alert" id="addressModalAlert" style="display: none;">
                     <i class="fas fa-circle-exclamation"></i>
@@ -359,7 +423,7 @@
             <div class="modal-footer-custom">
                 <button type="button" class="btn-modal-cancel" onclick="closeAddAddressModal()">Hủy bỏ</button>
                 <button type="submit" class="btn-modal-save" id="btnSaveAddress">
-                    <i class="fas fa-check"></i> Lưu Địa Chỉ
+                    <i class="fas fa-check"></i> <span id="btnSaveAddressText">Lưu Địa Chỉ</span>
                 </button>
             </div>
         </form>

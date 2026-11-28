@@ -1155,13 +1155,28 @@ public class BookstoreApp {
                 return;
             }
 
-            Address addr = DataStore.addAddress(user.getUsername(), recipientName, phone, addressDetail, province, district, ward, isDefault);
+            int addressId = extractJsonInt(body, "id", 0);
+            if (addressId <= 0) {
+                addressId = extractJsonInt(body, "addressId", 0);
+            }
+
+            Address addr;
+            String successMsg;
+            if (addressId > 0) {
+                addr = DataStore.updateAddress(addressId, user.getUsername(), recipientName, phone, addressDetail, province, district, ward, isDefault);
+                successMsg = "Đã cập nhật địa chỉ nhận hàng thành công!";
+            } else {
+                addr = DataStore.addAddress(user.getUsername(), recipientName, phone, addressDetail, province, district, ward, isDefault);
+                successMsg = "Đã thêm địa chỉ nhận hàng thành công!";
+            }
+
             if (addr == null) {
                 sendResponse(exchange, 500, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Không thể lưu địa chỉ nhận hàng!\"}");
                 return;
             }
 
-            String json = String.format("{\"success\":true,\"message\":\"Đã thêm địa chỉ nhận hàng thành công!\",\"address\":{\"id\":%d,\"recipientName\":%s,\"phone\":%s,\"addressDetail\":%s,\"province\":%s,\"district\":%s,\"ward\":%s,\"fullAddress\":%s,\"isDefault\":%b}}",
+            String json = String.format("{\"success\":true,\"message\":%s,\"address\":{\"id\":%d,\"recipientName\":%s,\"phone\":%s,\"addressDetail\":%s,\"province\":%s,\"district\":%s,\"ward\":%s,\"fullAddress\":%s,\"isDefault\":%b}}",
+                    escapeJson(successMsg),
                     addr.getId(),
                     escapeJson(addr.getRecipientName()),
                     escapeJson(addr.getPhone()),

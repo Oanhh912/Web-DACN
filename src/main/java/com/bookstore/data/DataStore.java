@@ -73,6 +73,7 @@ public class DataStore {
             st.executeUpdate("UPDATE ma_giam_gia SET title = 'Ưu đãi đặc biệt giảm 25.000đ', description = 'Giảm trực tiếp 25.000đ cho đơn từ 300.000đ' WHERE code = 'BTSPN25'");
             st.executeUpdate("UPDATE ma_giam_gia SET title = 'Ưu đãi đặc biệt giảm 50.000đ', description = 'Giảm trực tiếp 50.000đ cho đơn từ 500.000đ' WHERE code = 'BTSPN50'");
             st.executeUpdate("UPDATE ma_giam_gia SET title = 'Miễn phí vận chuyển 29.000đ', description = 'Giảm 29.000đ phí giao hàng cho đơn từ 400.000đ' WHERE code = 'FREESHIP29K'");
+            st.executeUpdate("UPDATE dia_chi SET district = 'TP. Bắc Giang' WHERE province = 'Bắc Giang' AND district = 'Thành phố trung tâm'");
         } catch (Exception ignored) {}
     }
 
@@ -2858,6 +2859,70 @@ public class DataStore {
         addr.setCreatedAt(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
         memoryAddresses.add(addr);
         return addr;
+    }
+
+    /**
+     * Cập nhật thông tin địa chỉ nhận hàng hiện có (Bảng DIA_CHI)
+     */
+    public static synchronized Address updateAddress(int id, String username, String recipientName, String phone,
+                                                     String addressDetail, String province, String district,
+                                                     String ward, boolean isDefault) {
+        if (id <= 0 || username == null || recipientName == null || phone == null || addressDetail == null) return null;
+
+        // Nếu đặt làm mặc định -> hủy mặc định các địa chỉ cũ
+        if (isDefault) {
+            try (Connection conn = DBContext.getConnection();
+                 PreparedStatement ps = conn.prepareStatement("UPDATE dia_chi SET is_default = 0 WHERE LOWER(username) = ?")) {
+                ps.setString(1, username.trim().toLowerCase());
+                ps.executeUpdate();
+            } catch (SQLException ignored) {}
+
+            for (Address a : memoryAddresses) {
+                if (username.trim().equalsIgnoreCase(a.getUsername())) {
+                    a.setDefault(false);
+                }
+            }
+        }
+
+        String sql = "UPDATE dia_chi SET recipient_name = ?, phone = ?, address_detail = ?, province = ?, district = ?, ward = ?, is_default = ? WHERE id = ? AND LOWER(username) = ?";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, recipientName.trim());
+            ps.setString(2, phone.trim());
+            ps.setString(3, addressDetail.trim());
+            ps.setString(4, province != null ? province.trim() : "");
+            ps.setString(5, district != null ? district.trim() : "");
+            ps.setString(6, ward != null ? ward.trim() : "");
+            ps.setBoolean(7, isDefault);
+            ps.setInt(8, id);
+            ps.setString(9, username.trim().toLowerCase());
+            ps.executeUpdate();
+        } catch (SQLException ignored) {}
+
+        // Cập nhật trong memory
+        Address updated = null;
+        for (Address a : memoryAddresses) {
+            if (a.getId() == id && username.trim().equalsIgnoreCase(a.getUsername())) {
+                a.setRecipientName(recipientName.trim());
+                a.setPhone(phone.trim());
+                a.setAddressDetail(addressDetail.trim());
+                a.setProvince(province != null ? province.trim() : "");
+                a.setDistrict(district != null ? district.trim() : "");
+                a.setWard(ward != null ? ward.trim() : "");
+                a.setDefault(isDefault);
+                updated = a;
+                break;
+            }
+        }
+
+        if (updated == null) {
+            updated = new Address(id, 0, username.trim().toLowerCase(), recipientName.trim(), phone.trim(),
+                    addressDetail.trim(), province != null ? province.trim() : "",
+                    district != null ? district.trim() : "",
+                    ward != null ? ward.trim() : "", isDefault);
+            memoryAddresses.add(updated);
+        }
+        return updated;
     }
 
     /**

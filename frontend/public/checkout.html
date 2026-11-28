@@ -368,10 +368,11 @@
     <div class="modal-backdrop-custom" id="addAddressModalBackdrop" style="display: none;" onclick="closeAddAddressModal()"></div>
     <div class="address-modal-dialog" id="addAddressModal" style="display: none;">
         <div class="modal-header-custom">
-            <h4><i class="fas fa-map-location-dot"></i> Thêm Địa Chỉ Nhận Hàng Mới</h4>
+            <h4><i class="fas fa-map-location-dot"></i> <span id="addressModalTitleText">Thêm Địa Chỉ Nhận Hàng Mới</span></h4>
             <button type="button" class="btn-close-modal" onclick="closeAddAddressModal()">&times;</button>
         </div>
         <form novalidate onsubmit="handleSaveNewAddress(event)">
+            <input type="hidden" id="editAddressId" value="">
             <div class="modal-body-custom">
                 <div class="address-modal-alert" id="addressModalAlert" style="display: none;">
                     <i class="fas fa-circle-exclamation"></i>
@@ -422,7 +423,7 @@
             <div class="modal-footer-custom">
                 <button type="button" class="btn-modal-cancel" onclick="closeAddAddressModal()">Hủy bỏ</button>
                 <button type="submit" class="btn-modal-save" id="btnSaveAddress">
-                    <i class="fas fa-check"></i> Lưu Địa Chỉ
+                    <i class="fas fa-check"></i> <span id="btnSaveAddressText">Lưu Địa Chỉ</span>
                 </button>
             </div>
         </form>
