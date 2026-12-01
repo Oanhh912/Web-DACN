@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -354,9 +354,23 @@
 
     <script src="/js/app.js?v=20260926_10"></script>
     <script>
-        function handleStandaloneContact(e) {
+        async function handleStandaloneContact(e) {
             e.preventDefault();
             const name = document.getElementById('contactFormName').value;
+            const email = document.getElementById('contactFormEmail').value;
+            const phone = document.getElementById('contactFormPhone').value;
+            const message = document.getElementById('contactFormMessage').value;
+
+            try {
+                await fetch('/api/contact/submit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email, phone, message })
+                });
+            } catch (err) {
+                console.warn('Gửi API liên hệ:', err);
+            }
+
             showToast(`Cảm ơn bạn ${name}! Bookora đã nhận được tin nhắn và sẽ phản hồi trong vòng 24 giờ.`, 'success');
             e.target.reset();
             return false;

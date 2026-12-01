@@ -161,6 +161,13 @@ public class BookstoreApp {
         server.createContext("/api/admin/chatbot/content/edit", new ApiAdminChatbotEditHandler());
         server.createContext("/api/admin/chatbot/content/delete", new ApiAdminChatbotDeleteHandler());
         server.createContext("/api/admin/chatbot/content/sync", new ApiAdminChatbotSyncHandler());
+        // API Thông báo Admin (Admin Notifications System)
+        server.createContext("/api/admin/notifications", new ApiAdminNotificationsHandler());
+        server.createContext("/api/admin/notifications/unread-count", new ApiAdminNotificationsUnreadCountHandler());
+        server.createContext("/api/admin/notifications/mark-read", new ApiAdminNotificationMarkReadHandler());
+        server.createContext("/api/admin/notifications/mark-all-read", new ApiAdminNotificationMarkAllReadHandler());
+        server.createContext("/api/contact/submit", new ApiContactSubmitHandler());
+
         server.createContext("/bestseller", new BestSellerHandler());
         server.createContext("/bestseller.html", new BestSellerHandler());
         server.createContext("/api/bestseller", new ApiBestSellerHandler());
@@ -4861,6 +4868,7 @@ public class BookstoreApp {
                 return;
             }
 
+            DataStore.reloadChatbotContents();
             sendResponse(exchange, 200, "application/json; charset=UTF-8", "{\"success\":true,\"message\":\"Cập nhật nội dung Chatbot thành công.\"}");
         }
     }
@@ -4919,6 +4927,7 @@ public class BookstoreApp {
                 return;
             }
 
+            DataStore.reloadChatbotContents();
             sendResponse(exchange, 200, "application/json; charset=UTF-8", "{\"success\":true,\"message\":\"Cập nhật nội dung Chatbot thành công.\"}");
         }
     }
@@ -4955,6 +4964,7 @@ public class BookstoreApp {
                 return;
             }
 
+            DataStore.reloadChatbotContents();
             sendResponse(exchange, 200, "application/json; charset=UTF-8", "{\"success\":true,\"message\":\"Cập nhật nội dung Chatbot thành công.\"}");
         }
     }
@@ -4971,11 +4981,170 @@ public class BookstoreApp {
                 return;
             }
 
+            DataStore.reloadChatbotContents();
             sendResponse(exchange, 200, "application/json; charset=UTF-8", "{\"success\":true,\"message\":\"Cập nhật nội dung Chatbot thành công.\"}");
         }
     }
 
 
+
+    // =========================================================================
+    // API THÔNG BÁO ADMIN & TIẾP NHẬN LIÊN HỆ
+    // =========================================================================
+
+    /**
+     * GET /api/admin/notifications?limit=20
+     */
+    static class ApiAdminNotificationsHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            User user = getAuthenticatedUser(exchange);
+            if (user == null || !"ADMIN".equalsIgnoreCase(user.getRole())) {
+                sendResponse(exchange, 403, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Bạn không có quyền truy cập chức năng này!\"}");
+                return;
+            }
+
+            int limit = 20;
+            String query = exchange.getRequestURI().getQuery();
+            if (query != null) {
+                Map<String, String> qp = parseQueryString(query);
+                try {
+                    limit = Integer.parseInt(qp.getOrDefault("limit", "20"));
+                } catch (Exception ignored) {}
+            }
+
+            List<com.bookstore.model.AdminNotification> list = DataStore.getAdminNotifications(user.getUsername(), limit);
+            int unreadCount = DataStore.getUnreadAdminNotificationCount(user.getUsername());
+
+            StringBuilder json = new StringBuilder();
+            json.append("{\"success\":true,\"unreadCount\":").append(unreadCount).append(",\"notifications\":[");
+            for (int i = 0; i < list.size(); i++) {
+                com.bookstore.model.AdminNotification n = list.get(i);
+                if (i > 0) json.append(",");
+                json.append("{")
+                    .append("\"id\":").append(n.getId()).append(",")
+                    .append("\"title\":").append(escapeJson(n.getTitle())).append(",")
+                    .append("\"message\":").append(escapeJson(n.getMessage())).append(",")
+                    .append("\"type\":").append(escapeJson(n.getType())).append(",")
+                    .append("\"referenceId\":").append(escapeJson(n.getReferenceId() != null ? n.getReferenceId() : "")).append(",")
+                    .append("\"link\":").append(escapeJson(n.getLink() != null ? n.getLink() : "")).append(",")
+                    .append("\"isRead\":").append(n.isRead()).append(",")
+                    .append("\"createdAt\":").append(escapeJson(n.getCreatedAt()))
+                    .append("}");
+            }
+            json.append("]}");
+
+            sendResponse(exchange, 200, "application/json; charset=UTF-8", json.toString());
+        }
+    }
+
+    /**
+     * GET /api/admin/notifications/unread-count
+     */
+    static class ApiAdminNotificationsUnreadCountHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            User user = getAuthenticatedUser(exchange);
+            if (user == null || !"ADMIN".equalsIgnoreCase(user.getRole())) {
+                sendResponse(exchange, 403, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Bạn không có quyền truy cập chức năng này!\"}");
+                return;
+            }
+
+            int unreadCount = DataStore.getUnreadAdminNotificationCount(user.getUsername());
+            sendResponse(exchange, 200, "application/json; charset=UTF-8", "{\"success\":true,\"unreadCount\":" + unreadCount + "}");
+        }
+    }
+
+    /**
+     * POST /api/admin/notifications/mark-read
+     */
+    static class ApiAdminNotificationMarkReadHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            User user = getAuthenticatedUser(exchange);
+            if (user == null || !"ADMIN".equalsIgnoreCase(user.getRole())) {
+                sendResponse(exchange, 403, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Bạn không có quyền truy cập chức năng này!\"}");
+                return;
+            }
+
+            String body = readRequestBody(exchange);
+            int id = extractJsonInt(body, "id", 0);
+            if (id <= 0) {
+                Map<String, String> form = parseFormData(exchange);
+                try { id = Integer.parseInt(form.getOrDefault("id", "0")); } catch (Exception ignored) {}
+            }
+
+            boolean ok = DataStore.markAdminNotificationAsRead(id, user.getUsername());
+            int unreadCount = DataStore.getUnreadAdminNotificationCount(user.getUsername());
+            sendResponse(exchange, 200, "application/json; charset=UTF-8", 
+                "{\"success\":" + ok + ",\"unreadCount\":" + unreadCount + "}");
+        }
+    }
+
+    /**
+     * POST /api/admin/notifications/mark-all-read
+     */
+    static class ApiAdminNotificationMarkAllReadHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            User user = getAuthenticatedUser(exchange);
+            if (user == null || !"ADMIN".equalsIgnoreCase(user.getRole())) {
+                sendResponse(exchange, 403, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Bạn không có quyền truy cập chức năng này!\"}");
+                return;
+            }
+
+            boolean ok = DataStore.markAllAdminNotificationsAsRead(user.getUsername());
+            sendResponse(exchange, 200, "application/json; charset=UTF-8", "{\"success\":" + ok + ",\"unreadCount\":0}");
+        }
+    }
+
+    /**
+     * POST /api/contact/submit
+     * Tiếp nhận liên hệ từ khách hàng và tự động tạo thông báo gửi Admin
+     */
+    static class ApiContactSubmitHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendResponse(exchange, 405, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Method Not Allowed\"}");
+                return;
+            }
+
+            String name = "";
+            String email = "";
+            String phone = "";
+            String message = "";
+
+            String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+            if (contentType != null && contentType.contains("application/json")) {
+                String body = readRequestBody(exchange);
+                name = extractJsonString(body, "name");
+                email = extractJsonString(body, "email");
+                phone = extractJsonString(body, "phone");
+                message = extractJsonString(body, "message");
+            } else {
+                Map<String, String> form = parseFormData(exchange);
+                name = form.getOrDefault("name", "");
+                email = form.getOrDefault("email", "");
+                phone = form.getOrDefault("phone", "");
+                message = form.getOrDefault("message", "");
+            }
+
+            if (name == null || name.trim().isEmpty() || message == null || message.trim().isEmpty()) {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Vui lòng điền đầy đủ họ tên và nội dung liên hệ!\"}");
+                return;
+            }
+
+            // Ghi nhận thông báo Admin
+            String title = "Liên hệ mới từ " + name.trim();
+            String snippet = message.trim();
+            if (snippet.length() > 60) snippet = snippet.substring(0, 57) + "...";
+            String notifyMsg = name.trim() + " (" + (email != null ? email : "") + " " + (phone != null ? phone : "") + ") vừa gửi tin nhắn: \"" + snippet + "\".";
+            DataStore.createAdminNotification(title, notifyMsg, "CONTACT_NEW", email != null ? email : name, "/admin/customers");
+
+            sendResponse(exchange, 200, "application/json; charset=UTF-8", "{\"success\":true,\"message\":\"Cảm ơn bạn! Bookora đã nhận được tin nhắn và sẽ phản hồi sớm nhất.\"}");
+        }
+    }
 
     // =========================================================================
     // HELPER METHODS CHO PARSE JSON VÀ ORDER REQUEST
@@ -5030,7 +5199,7 @@ public class BookstoreApp {
 
     private static int extractJsonInt(String json, String key, int def) {
         if (json == null) return def;
-        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*(\\d+)");
+        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"?(\\d+)\"?");
         Matcher m = p.matcher(json);
         if (m.find()) {
             try { return Integer.parseInt(m.group(1)); } catch (Exception ignored) {}
@@ -5046,7 +5215,7 @@ public class BookstoreApp {
 
     private static double extractJsonDouble(String json, String key, double def) {
         if (json == null) return def;
-        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)");
+        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"?([0-9]+(?:\\.[0-9]+)?)\"?");
         Matcher m = p.matcher(json);
         if (m.find()) {
             try { return Double.parseDouble(m.group(1)); } catch (Exception ignored) {}
@@ -6199,7 +6368,16 @@ public class BookstoreApp {
                 sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Thiếu bookId hợp lệ!\"}");
                 return;
             }
-            boolean active = DataStore.toggleWishlist(user.getUsername(), bookId);
+            String action = extractJsonString(body, "action");
+            boolean active;
+            if ("add".equalsIgnoreCase(action)) {
+                active = DataStore.addToWishlist(user.getUsername(), bookId);
+            } else if ("remove".equalsIgnoreCase(action)) {
+                DataStore.removeFromWishlist(user.getUsername(), bookId);
+                active = false;
+            } else {
+                active = DataStore.toggleWishlist(user.getUsername(), bookId);
+            }
             int count = DataStore.getWishlistByUsername(user.getUsername()).size();
             sendResponse(exchange, 200, "application/json; charset=UTF-8",
                     String.format(Locale.US, "{\"success\":true,\"active\":%b,\"count\":%d}", active, count));

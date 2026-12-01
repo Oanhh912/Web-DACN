@@ -4832,7 +4832,7 @@ public class BookstoreApp {
 
     private static int extractJsonInt(String json, String key, int def) {
         if (json == null) return def;
-        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*(\\d+)");
+        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"?(\\d+)\"?");
         Matcher m = p.matcher(json);
         if (m.find()) {
             try { return Integer.parseInt(m.group(1)); } catch (Exception ignored) {}
@@ -4848,7 +4848,7 @@ public class BookstoreApp {
 
     private static double extractJsonDouble(String json, String key, double def) {
         if (json == null) return def;
-        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)");
+        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"?([0-9]+(?:\\.[0-9]+)?)\"?");
         Matcher m = p.matcher(json);
         if (m.find()) {
             try { return Double.parseDouble(m.group(1)); } catch (Exception ignored) {}
@@ -6001,7 +6001,16 @@ public class BookstoreApp {
                 sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Thiếu bookId hợp lệ!\"}");
                 return;
             }
-            boolean active = DataStore.toggleWishlist(user.getUsername(), bookId);
+            String action = extractJsonString(body, "action");
+            boolean active;
+            if ("add".equalsIgnoreCase(action)) {
+                active = DataStore.addToWishlist(user.getUsername(), bookId);
+            } else if ("remove".equalsIgnoreCase(action)) {
+                DataStore.removeFromWishlist(user.getUsername(), bookId);
+                active = false;
+            } else {
+                active = DataStore.toggleWishlist(user.getUsername(), bookId);
+            }
             int count = DataStore.getWishlistByUsername(user.getUsername()).size();
             sendResponse(exchange, 200, "application/json; charset=UTF-8",
                     String.format(Locale.US, "{\"success\":true,\"active\":%b,\"count\":%d}", active, count));

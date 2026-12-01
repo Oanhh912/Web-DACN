@@ -1270,28 +1270,30 @@ button, input {
     align-items: stretch;
 }
 .category-filter-bar::-webkit-scrollbar {
-    height: 4px;
+    height: 5px;
 }
 .category-filter-bar::-webkit-scrollbar-thumb {
     background: var(--border);
     border-radius: 4px;
 }
 .category-pill {
-    flex: 1 1 0px;
-    min-width: 0;
+    flex: 1 1 auto;
+    min-width: max-content;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 10px 4px;
+    padding: 10px 10px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 8px;
     font-size: 13px;
     font-weight: 600;
     color: var(--text-secondary);
     cursor: pointer;
     white-space: nowrap;
+    line-height: 1.4;
+    box-sizing: border-box;
     transition: var(--transition);
 }
 .category-pill:hover {
@@ -1306,25 +1308,26 @@ button, input {
     box-shadow: 0 4px 12px rgba(49, 46, 129, 0.25);
 }
 
-@media (max-width: 1440px) and (min-width: 1024px) {
+@media (max-width: 1440px) and (min-width: 1200px) {
     .category-filter-bar {
         gap: 6px;
     }
     .category-pill {
-        font-size: 12px;
-        padding: 9px 2px;
+        font-size: 12.5px;
+        padding: 9px 8px;
     }
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1199px) {
     .category-filter-bar {
+        flex-wrap: nowrap;
         overflow-x: auto;
         scrollbar-width: thin;
         padding-bottom: 8px;
+        gap: 8px;
     }
     .category-pill {
-        flex: 0 0 auto;
-        min-width: 100px;
+        flex: 1 0 auto;
         padding: 9px 16px;
         font-size: 13px;
     }
@@ -4697,6 +4700,251 @@ button, input {
         bottom: 84px;
         width: calc(100% - 24px);
         height: 480px;
+    }
+}
+
+/* ==========================================================================
+   BONG BÓNG LỜI CHÀO CHỦ ĐỘNG (CHATBOT AI GREETING PROMPT BUBBLE)
+   ========================================================================== */
+.chatbot-greeting-bubble {
+    position: fixed;
+    bottom: 30px;
+    right: 98px;
+    width: 320px;
+    max-width: calc(100vw - 120px);
+    background: #ffffff;
+    border-radius: 16px !important;
+    border: 1px solid rgba(99, 102, 241, 0.25);
+    box-shadow: 0 14px 35px rgba(15, 23, 42, 0.16), 0 2px 10px rgba(67, 56, 202, 0.08);
+    padding: 15px 18px 14px 18px;
+    z-index: 9997 !important;
+    display: none;
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+    transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    box-sizing: border-box;
+    cursor: pointer;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.chatbot-greeting-bubble.show {
+    display: block !important;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    animation: greetingSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.chatbot-greeting-bubble.hiding {
+    animation: greetingFadeOut 0.25s ease forwards;
+}
+
+@keyframes greetingSlideIn {
+    0% {
+        opacity: 0;
+        transform: translateY(14px) scale(0.95);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes greetingFadeOut {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.95);
+    }
+}
+
+/* Caret / Mũi tên chỉ về phía Mascot Chatbot FAB */
+.chatbot-greeting-arrow {
+    position: absolute;
+    bottom: 22px;
+    right: -8px;
+    width: 15px;
+    height: 15px;
+    background: #ffffff;
+    transform: rotate(45deg);
+    border-top: 1px solid rgba(99, 102, 241, 0.25);
+    border-right: 1px solid rgba(99, 102, 241, 0.25);
+    pointer-events: none;
+}
+
+/* Nút đóng lời chào (X) */
+.chatbot-greeting-close {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50% !important;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    z-index: 10;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.chatbot-greeting-close:hover {
+    background: #ef4444;
+    border-color: #ef4444;
+    color: #ffffff;
+    transform: scale(1.12);
+}
+
+/* Header bên trong lời chào */
+.chatbot-greeting-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 7px;
+    padding-right: 28px;
+}
+
+.chatbot-greeting-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 20px !important;
+    border: 1px solid #c7d2fe;
+}
+
+.chatbot-greeting-badge i {
+    color: #4f46e5;
+    font-size: 11px;
+}
+
+.chatbot-greeting-wave {
+    font-size: 15px;
+    display: inline-block;
+    animation: waveHand 2.2s infinite ease-in-out;
+    transform-origin: 70% 70%;
+}
+
+@keyframes waveHand {
+    0%, 100% { transform: rotate(0deg); }
+    20% { transform: rotate(14deg); }
+    40% { transform: rotate(-8deg); }
+    60% { transform: rotate(14deg); }
+    80% { transform: rotate(-4deg); }
+}
+
+/* Nội dung thông điệp lời chào */
+.chatbot-greeting-title {
+    font-size: 12.8px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.45;
+    margin-bottom: 5px;
+}
+
+.chatbot-greeting-sub {
+    font-size: 11.5px;
+    color: #64748b;
+    line-height: 1.4;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+}
+
+.chatbot-greeting-sub i {
+    color: #f59e0b;
+    margin-top: 2px;
+    flex-shrink: 0;
+    font-size: 11px;
+}
+
+/* Nút hành động kêu gọi mở chat & nút tắt */
+.chatbot-greeting-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.chatbot-greeting-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 13px;
+    background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%);
+    color: #ffffff !important;
+    border-radius: 8px !important;
+    font-size: 11.5px;
+    font-weight: 700;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 6px rgba(67, 56, 202, 0.22);
+}
+
+.chatbot-greeting-btn i {
+    font-size: 11px;
+    color: #fde68a;
+}
+
+.chatbot-greeting-bubble:hover .chatbot-greeting-btn {
+    background: linear-gradient(135deg, #312e81 0%, #4f46e5 100%);
+    transform: translateX(2px);
+    box-shadow: 0 4px 12px rgba(67, 56, 202, 0.35);
+}
+
+.chatbot-greeting-dismiss-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 5px 8px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.2s ease;
+}
+
+.chatbot-greeting-dismiss-btn:hover {
+    color: #ef4444;
+    background: #fef2f2;
+}
+
+/* Tối ưu hiển thị Responsive trên Màn hình Điện thoại / Tablet */
+@media (max-width: 640px) {
+    .chatbot-greeting-bubble {
+        bottom: 96px !important;
+        right: 18px !important;
+        width: 300px !important;
+        max-width: calc(100vw - 36px) !important;
+        padding: 14px 16px 12px 16px;
+    }
+    .chatbot-greeting-arrow {
+        bottom: -8px;
+        right: 24px;
+        border-top: none;
+        border-right: 1px solid rgba(99, 102, 241, 0.25);
+        border-bottom: 1px solid rgba(99, 102, 241, 0.25);
+    }
+    .chatbot-greeting-title {
+        font-size: 12.2px;
+    }
+    .chatbot-greeting-sub {
+        font-size: 11px;
     }
 }
 
@@ -11484,4 +11732,35 @@ button, input {
     font-size: 13px;
     color: #94a3b8;
 }
+
+/* ==========================================================================
+   ẨN HOÀN TOÀN CHATBOT VÀ GREETING BUBBLE TRÊN TRANG ĐĂNG NHẬP / ĐĂNG KÝ / AUTH
+   ========================================================================== */
+.login-page-wrapper #chatbotFab,
+.login-page-wrapper #chatbotWindow,
+.login-page-wrapper #chatbotGreetingBubble,
+.login-page #chatbotFab,
+.login-page #chatbotWindow,
+.login-page #chatbotGreetingBubble,
+.register-page #chatbotFab,
+.register-page #chatbotWindow,
+.register-page #chatbotGreetingBubble,
+.auth-page #chatbotFab,
+.auth-page #chatbotWindow,
+.auth-page #chatbotGreetingBubble,
+body:has(#loginContainer) #chatbotFab,
+body:has(#loginContainer) #chatbotWindow,
+body:has(#loginContainer) #chatbotGreetingBubble,
+body:has(#registerContainer) #chatbotFab,
+body:has(#registerContainer) #chatbotWindow,
+body:has(#registerContainer) #chatbotGreetingBubble,
+body:has(#forgotPasswordContainer) #chatbotFab,
+body:has(#forgotPasswordContainer) #chatbotWindow,
+body:has(#forgotPasswordContainer) #chatbotGreetingBubble {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
 

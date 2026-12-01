@@ -562,6 +562,32 @@
     </div>
 
     <!-- 6. CHATBOT AI WIDGET (BOOKORA AI ASSISTANT - Luồng 2a.2) -->
+    <!-- Bong bóng lời chào chủ động của Chatbot AI -->
+    <div class="chatbot-greeting-bubble" id="chatbotGreetingBubble" role="dialog" aria-label="Lời chào từ Trợ lý AI Bookora">
+        <button type="button" class="chatbot-greeting-close" id="chatbotGreetingClose" title="Tắt lời chào này (Esc)" aria-label="Đóng lời chào">
+            <i class="fas fa-times"></i>
+        </button>
+        <div class="chatbot-greeting-content" id="chatbotGreetingContent">
+            <div class="chatbot-greeting-header">
+                <span class="chatbot-greeting-badge"><i class="fas fa-robot"></i> Bookora AI</span>
+                <span class="chatbot-greeting-wave">👋</span>
+            </div>
+            <div class="chatbot-greeting-title">
+                Xin chào! Bạn đang tìm một cuốn sách phù hợp hay cần tư vấn chọn sách? Mình có thể giúp bạn nhé!
+            </div>
+            <div class="chatbot-greeting-sub">
+                <i class="fas fa-sparkles"></i> Hỏi mình về sách, tác giả, thể loại hoặc tìm cuốn sách phù hợp với sở thích của bạn.
+            </div>
+            <div class="chatbot-greeting-action">
+                <span class="chatbot-greeting-btn"><i class="fas fa-comment-dots"></i> Trò chuyện ngay</span>
+                <button type="button" class="chatbot-greeting-dismiss-btn" id="chatbotGreetingDismissBtn" title="Tắt thông báo lời chào">
+                    <i class="fas fa-times"></i> Tắt thông báo
+                </button>
+            </div>
+        </div>
+        <div class="chatbot-greeting-arrow"></div>
+    </div>
+
     <!-- Nút Floating Action Button mở Chatbot AI -->
     <button type="button" class="chatbot-fab" id="chatbotFab" onclick="toggleChatbot()" title="Trò chuyện với Trợ lý AI Bookora">
         <i class="fas fa-robot"></i>

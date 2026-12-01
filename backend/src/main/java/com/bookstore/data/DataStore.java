@@ -4264,6 +4264,41 @@ public class DataStore {
     }
 
     /**
+     * Thêm sách vào danh sách yêu thích của người dùng (idempotent - không bị xóa nếu đã tồn tại)
+     */
+    public static synchronized boolean addToWishlist(String username, int bookId) {
+        if (username == null || username.trim().isEmpty() || bookId <= 0) return false;
+        String cleanUser = username.trim().toLowerCase();
+
+        try (Connection conn = DBContext.getConnection()) {
+            boolean exists = false;
+            try (PreparedStatement psCheck = conn.prepareStatement("SELECT id FROM yeu_thich WHERE LOWER(username) = ? AND book_id = ?")) {
+                psCheck.setString(1, cleanUser);
+                psCheck.setInt(2, bookId);
+                try (ResultSet rs = psCheck.executeQuery()) {
+                    exists = rs.next();
+                }
+            }
+
+            if (!exists) {
+                try (PreparedStatement psIns = conn.prepareStatement("INSERT INTO yeu_thich (username, book_id) VALUES (?, ?)")) {
+                    psIns.setString(1, cleanUser);
+                    psIns.setInt(2, bookId);
+                    psIns.executeUpdate();
+                }
+            }
+        } catch (SQLException ignored) {
+            Set<Integer> set = memoryWishlists.computeIfAbsent(cleanUser, k -> ConcurrentHashMap.newKeySet());
+            set.add(bookId);
+            return true;
+        }
+
+        Set<Integer> set = memoryWishlists.computeIfAbsent(cleanUser, k -> ConcurrentHashMap.newKeySet());
+        set.add(bookId);
+        return true;
+    }
+
+    /**
      * Thêm / Bỏ sách trong danh sách yêu thích của người dùng
      * @return true nếu sau khi thao tác sách đang nằm trong danh sách yêu thích, false nếu đã bị bỏ
      */

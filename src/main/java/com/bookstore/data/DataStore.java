@@ -2204,6 +2204,13 @@ public class DataStore {
                     break;
                 }
             }
+
+            // Kích hoạt cảnh báo tồn kho nếu số lượng thấp hoặc hết hàng
+            try {
+                String title = book != null ? book.getTitle() : ("Sách #" + bookId);
+                checkAndNotifyBookStock(bookId, newStock, title);
+            } catch (Exception ignored) {}
+
             return true;
         } catch (SQLException e) {
             System.err.println("⚠️ MySQL updateStock error: " + e.getMessage());
@@ -2213,6 +2220,12 @@ public class DataStore {
                     break;
                 }
             }
+
+            try {
+                String title = book != null ? book.getTitle() : ("Sách #" + bookId);
+                checkAndNotifyBookStock(bookId, newStock, title);
+            } catch (Exception ignored) {}
+
             return true;
         }
     }
@@ -3584,6 +3597,28 @@ public class DataStore {
         }
 
         memoryOrders.add(0, order);
+
+        // Tạo thông báo Admin cho đơn hàng mới
+        try {
+            String customerName = (address != null && address.getRecipientName() != null && !address.getRecipientName().trim().isEmpty())
+                    ? address.getRecipientName()
+                    : username;
+            String formattedTotal = String.format(java.util.Locale.US, "%,.0f đ", totalAmount);
+            String title = "Đơn hàng mới #" + orderCode;
+            String message = customerName + " vừa đặt đơn hàng #" + orderCode + " trị giá " + formattedTotal + ".";
+            createAdminNotification(title, message, "ORDER_NEW", orderCode, "/admin/orders?orderCode=" + orderCode);
+
+            // Kiểm tra tồn kho của các sản phẩm vừa đặt
+            for (OrderItem it : items) {
+                Book b = getBookById(it.getBookId());
+                if (b != null) {
+                    checkAndNotifyBookStock(b.getId(), b.getStock(), b.getTitle());
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("⚠️ Lỗi kích hoạt thông báo đơn hàng mới: " + e.getMessage());
+        }
+
         return order;
     }
 
@@ -4210,6 +4245,20 @@ public class DataStore {
             }
         }
 
+        // 4. Nếu khách hàng yêu cầu hủy đơn -> Tạo thông báo Admin
+        if (!isAdmin && updated) {
+            try {
+                String customerName = (order.getRecipientName() != null && !order.getRecipientName().trim().isEmpty())
+                        ? order.getRecipientName()
+                        : (username != null ? username : order.getUsername());
+                String title = "Yêu cầu hủy đơn hàng #" + orderCode;
+                String message = "Khách hàng " + customerName + " vừa yêu cầu hủy đơn hàng #" + orderCode + ". Lý do: " + cleanReason;
+                createAdminNotification(title, message, "ORDER_CANCEL", orderCode, "/admin/orders?orderCode=" + orderCode);
+            } catch (Exception e) {
+                System.err.println("⚠️ Lỗi tạo thông báo hủy đơn: " + e.getMessage());
+            }
+        }
+
         String successMsg = isAdmin
                 ? "Hủy đơn hàng #" + orderCode + " thành công và đã hoàn trả tồn kho!"
                 : "Đơn hàng đã được hủy thành công.";
@@ -4370,6 +4419,41 @@ public class DataStore {
             }
         }
         return list;
+    }
+
+    /**
+     * Thêm sách vào danh sách yêu thích của người dùng (idempotent - không bị xóa nếu đã tồn tại)
+     */
+    public static synchronized boolean addToWishlist(String username, int bookId) {
+        if (username == null || username.trim().isEmpty() || bookId <= 0) return false;
+        String cleanUser = username.trim().toLowerCase();
+
+        try (Connection conn = DBContext.getConnection()) {
+            boolean exists = false;
+            try (PreparedStatement psCheck = conn.prepareStatement("SELECT id FROM yeu_thich WHERE LOWER(username) = ? AND book_id = ?")) {
+                psCheck.setString(1, cleanUser);
+                psCheck.setInt(2, bookId);
+                try (ResultSet rs = psCheck.executeQuery()) {
+                    exists = rs.next();
+                }
+            }
+
+            if (!exists) {
+                try (PreparedStatement psIns = conn.prepareStatement("INSERT INTO yeu_thich (username, book_id) VALUES (?, ?)")) {
+                    psIns.setString(1, cleanUser);
+                    psIns.setInt(2, bookId);
+                    psIns.executeUpdate();
+                }
+            }
+        } catch (SQLException ignored) {
+            Set<Integer> set = memoryWishlists.computeIfAbsent(cleanUser, k -> ConcurrentHashMap.newKeySet());
+            set.add(bookId);
+            return true;
+        }
+
+        Set<Integer> set = memoryWishlists.computeIfAbsent(cleanUser, k -> ConcurrentHashMap.newKeySet());
+        set.add(bookId);
+        return true;
     }
 
     /**
@@ -5033,6 +5117,11 @@ public class DataStore {
         chatbotContentList.clear();
         chatbotContentList.addAll(list);
         chatbotInitialized = true;
+    }
+
+    public static synchronized void reloadChatbotContents() {
+        chatbotInitialized = false;
+        ensureChatbotLoaded();
     }
 
     public static List<ChatbotContent> getAllChatbotContents(String categoryType, String search) {
@@ -5827,6 +5916,28 @@ public class DataStore {
 
         // Chỉ tính toán lại điểm số nếu trạng thái là HIEN_THI (Hợp lệ)
         recalculateBookRating(review.getBookId());
+
+        // Tạo thông báo Admin khi có đánh giá sách mới
+        try {
+            Book b = getBookById(review.getBookId());
+            String bookTitle = (b != null && b.getTitle() != null) ? b.getTitle() : ("Sách #" + review.getBookId());
+            String customerName = review.getUsername();
+            User u = findUserByUsernameOrEmail(review.getUsername());
+            if (u != null && u.getFullName() != null && !u.getFullName().trim().isEmpty()) {
+                customerName = u.getFullName();
+            }
+            String title = "Đánh giá mới cho sách \"" + bookTitle + "\"";
+            String stars = review.getRating() + " sao";
+            String snippet = review.getContent();
+            if (snippet != null && snippet.length() > 60) {
+                snippet = snippet.substring(0, 57) + "...";
+            }
+            String message = "Khách hàng " + customerName + " vừa đánh giá " + stars + " cho cuốn sách \"" + bookTitle + "\": \"" + snippet + "\".";
+            createAdminNotification(title, message, "REVIEW_NEW", String.valueOf(review.getId()), "/admin/books?bookId=" + review.getBookId() + "#reviews");
+        } catch (Exception e) {
+            System.err.println("⚠️ Lỗi tạo thông báo đánh giá sách mới: " + e.getMessage());
+        }
+
         return true;
     }
 
@@ -6015,6 +6126,175 @@ public class DataStore {
         }
         return true;
     }
+
+    // =========================================================================
+    // QUẢN LÝ THÔNG BÁO ADMIN (THONG_BAO_ADMIN)
+    // =========================================================================
+
+    /**
+     * Tạo thông báo Admin mới và lưu vào database
+     */
+    public static synchronized boolean createAdminNotification(String title, String message, String type, String referenceId, String link) {
+        if (title == null || message == null || type == null) return false;
+
+        String checkDuplicateSql = "SELECT id FROM thong_bao_admin WHERE type = ? AND reference_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 5 MINUTE) LIMIT 1";
+        try (Connection conn = DBContext.getConnection()) {
+            if (referenceId != null && !referenceId.trim().isEmpty()) {
+                try (PreparedStatement psCheck = conn.prepareStatement(checkDuplicateSql)) {
+                    psCheck.setString(1, type);
+                    psCheck.setString(2, referenceId);
+                    try (ResultSet rs = psCheck.executeQuery()) {
+                        if (rs.next()) {
+                            // Tránh thông báo trùng lặp trong vòng 5 phút cho cùng một sự kiện/đối tượng
+                            return false;
+                        }
+                    }
+                }
+            }
+
+            String insertSql = "INSERT INTO thong_bao_admin (title, message, type, reference_id, link, is_read, created_at) "
+                             + "VALUES (?, ?, ?, ?, ?, 0, NOW())";
+            try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+                ps.setString(1, title);
+                ps.setString(2, message);
+                ps.setString(3, type);
+                ps.setString(4, referenceId);
+                ps.setString(5, link);
+                ps.executeUpdate();
+                return true;
+            }
+        } catch (Exception e) {
+            System.err.println("⚠️ Lỗi tạo thông báo Admin: " + e.getMessage());
+        }
+        return false;
+    }
+
+    /**
+     * Lấy danh sách thông báo Admin (có phân trang hoặc lấy n thông báo gần nhất)
+     */
+    public static List<com.bookstore.model.AdminNotification> getAdminNotifications(String username, int limit) {
+        List<com.bookstore.model.AdminNotification> list = new ArrayList<>();
+        int max = limit > 0 ? limit : 20;
+
+        String sql = "SELECT n.id, n.title, n.message, n.type, n.reference_id, n.link, "
+                   + "IF(r.id IS NOT NULL OR n.is_read = 1, 1, 0) AS is_read, "
+                   + "DATE_FORMAT(n.created_at, '%Y-%m-%d %H:%i:%s') AS created_at "
+                   + "FROM thong_bao_admin n "
+                   + "LEFT JOIN thong_bao_admin_read r ON n.id = r.notification_id AND r.username = ? "
+                   + "ORDER BY n.id DESC LIMIT ?";
+
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username != null ? username : "admin");
+            ps.setInt(2, max);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new com.bookstore.model.AdminNotification(
+                        rs.getInt("id"),
+                        rs.getString("title"),
+                        rs.getString("message"),
+                        rs.getString("type"),
+                        rs.getString("reference_id"),
+                        rs.getString("link"),
+                        rs.getInt("is_read") == 1,
+                        rs.getString("created_at")
+                    ));
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("⚠️ Lỗi lấy danh sách thông báo Admin: " + e.getMessage());
+        }
+        return list;
+    }
+
+    /**
+     * Đếm số lượng thông báo chưa đọc của Admin
+     */
+    public static int getUnreadAdminNotificationCount(String username) {
+        String sql = "SELECT COUNT(*) FROM thong_bao_admin n "
+                   + "LEFT JOIN thong_bao_admin_read r ON n.id = r.notification_id AND r.username = ? "
+                   + "WHERE n.is_read = 0 AND r.id IS NULL";
+
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username != null ? username : "admin");
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("⚠️ Lỗi đếm thông báo chưa đọc: " + e.getMessage());
+        }
+        return 0;
+    }
+
+    /**
+     * Đánh dấu 1 thông báo là đã đọc
+     */
+    public static boolean markAdminNotificationAsRead(int notificationId, String username) {
+        if (notificationId <= 0) return false;
+        String user = username != null ? username : "admin";
+
+        try (Connection conn = DBContext.getConnection()) {
+            String insertRead = "INSERT IGNORE INTO thong_bao_admin_read (notification_id, username, read_at) VALUES (?, ?, NOW())";
+            try (PreparedStatement ps = conn.prepareStatement(insertRead)) {
+                ps.setInt(1, notificationId);
+                ps.setString(2, user);
+                ps.executeUpdate();
+            }
+            return true;
+        } catch (Exception e) {
+            System.err.println("⚠️ Lỗi đánh dấu đã đọc thông báo " + notificationId + ": " + e.getMessage());
+        }
+        return false;
+    }
+
+    /**
+     * Đánh dấu tất cả thông báo là đã đọc cho Admin
+     */
+    public static boolean markAllAdminNotificationsAsRead(String username) {
+        String user = username != null ? username : "admin";
+        String sql = "INSERT IGNORE INTO thong_bao_admin_read (notification_id, username, read_at) "
+                   + "SELECT id, ?, NOW() FROM thong_bao_admin";
+
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, user);
+            ps.executeUpdate();
+            return true;
+        } catch (Exception e) {
+            System.err.println("⚠️ Lỗi đánh dấu tất cả thông báo đã đọc: " + e.getMessage());
+        }
+        return false;
+    }
+
+    /**
+     * Kiểm tra và tạo cảnh báo tồn kho (sắp hết hàng / hết hàng)
+     */
+    public static void checkAndNotifyBookStock(int bookId, int currentStock, String bookTitle) {
+        if (bookId <= 0) return;
+        String titleStr = (bookTitle != null && !bookTitle.trim().isEmpty()) ? bookTitle : ("Sách #" + bookId);
+
+        if (currentStock <= 0) {
+            createAdminNotification(
+                "Sách hết hàng trong kho!",
+                "Sách \"" + titleStr + "\" (Mã ID: #" + bookId + ") hiện đã hết hàng (Tồn kho: 0). Vui lòng nhập thêm hàng.",
+                "STOCK_OUT",
+                String.valueOf(bookId),
+                "/admin/books?bookId=" + bookId
+            );
+        } else if (currentStock <= 5) {
+            createAdminNotification(
+                "Cảnh báo sách sắp hết hàng",
+                "Sách \"" + titleStr + "\" (Mã ID: #" + bookId + ") sắp hết hàng, chỉ còn " + currentStock + " cuốn trong kho.",
+                "STOCK_LOW",
+                String.valueOf(bookId),
+                "/admin/books?bookId=" + bookId
+            );
+        }
+    }
+
 }
 
 
