@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -117,9 +117,14 @@
                     <div style="flex: 1;">
                         <h4 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700;">ĐƠN HÀNG ĐÃ BỊ HỦY</h4>
                         <p style="margin: 0; font-size: 14px;">Lý do: <strong id="cancelledReasonText">Đơn hàng đã bị hủy theo yêu cầu.</strong></p>
+                        <p id="cancelledAdminNoteLine" style="display:none; margin: 6px 0 0; font-size: 13.5px;"></p>
+                        <div id="cancelledRefundNotice" style="display:none; margin-top: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600;"></div>
                     </div>
                 </div>
             </div>
+
+            <!-- Khối thông báo yêu cầu hủy đơn (Chờ duyệt / Bị từ chối) -->
+            <div id="cancelRequestStatusBanner" style="display: none; border-radius: 12px; padding: 14px 18px; margin-bottom: 20px;"></div>
 
             <!-- Khối trạng thái đơn hàng -->
             <div class="order-status-card" style="background: white; border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
@@ -262,6 +267,7 @@
     <div class="toast-container" id="toastContainer"></div>
 
     <script src="/js/app.js?v=20260927_checkout"></script>
+    <script src="/js/customer-cancel-modal.js?v=20261202_cancelrules"></script>
     <script>
         let currentOrderData = null;
 
@@ -300,9 +306,12 @@
             
             // Payment status badge
             const badgeEl = document.getElementById('infoPaymentStatusBadge');
-            if (order.paymentStatus === 'PAID') {
+            const paySt = (order.paymentStatus || '').toUpperCase();
+            if (paySt === 'REFUNDED' || (order.refundStatus || '').toUpperCase() === 'REFUNDED') {
+                badgeEl.innerHTML = '<span class="badge-status-paid" style="background:#ecfdf5;color:#047857;"><i class="fas fa-rotate-left"></i> Đã hoàn tiền thanh toán trực tuyến</span>';
+            } else if (paySt === 'PAID' || paySt === 'DA_THANH_TOAN') {
                 badgeEl.innerHTML = '<span class="badge-status-paid"><i class="fas fa-circle-check"></i> Đã thanh toán trực tuyến</span>';
-            } else if (order.paymentStatus === 'FAILED') {
+            } else if (paySt === 'FAILED') {
                 badgeEl.innerHTML = '<span class="badge-status-failed"><i class="fas fa-circle-xmark"></i> Thanh toán thất bại</span>';
             } else {
                 badgeEl.innerHTML = '<span class="badge-status-pending"><i class="fas fa-clock"></i> Chưa thanh toán (Thanh toán khi nhận hàng)</span>';
@@ -312,6 +321,7 @@
             const statusBadge = document.getElementById('currentStatusBadge');
             const cancelWrap = document.getElementById('cancelOrderActionWrap');
             const banner = document.getElementById('cancelledOrderBanner');
+            const reqBanner = document.getElementById('cancelRequestStatusBanner');
             const timelineCard = document.getElementById('orderTimelineCard');
 
             // Reset timeline steps
@@ -324,25 +334,63 @@
                 if (el) el.className = 'timeline-line';
             });
 
-            const status = order.orderStatus || 'CHO_XAC_NHAN';
+            const status = (order.orderStatus || 'CHO_XAC_NHAN').toUpperCase();
+            const reqStatus = (order.cancelRequestStatus || 'NONE').toUpperCase();
+            const handedOver = Boolean(order.handedOverCarrier);
+
+            if (reqBanner) {
+                if (status !== 'DA_HUY' && reqStatus === 'PENDING') {
+                    reqBanner.style.display = 'block';
+                    reqBanner.style.background = '#fffbeb';
+                    reqBanner.style.border = '1px solid #fde68a';
+                    reqBanner.style.color = '#92400e';
+                    reqBanner.innerHTML = `
+                        <div style="display:flex; align-items:flex-start; gap:12px;">
+                            <i class="fas fa-hourglass-half" style="font-size:20px; margin-top:2px;"></i>
+                            <div>
+                                <div style="font-weight:700; font-size:14.5px;">Yêu cầu hủy đơn hàng đang chờ Admin xử lý</div>
+                                <div style="font-size:13.5px; margin-top:4px;">Lý do bạn gửi: <em>${order.cancelReason || ''}</em></div>
+                            </div>
+                        </div>`;
+                } else if (status !== 'DA_HUY' && reqStatus === 'REJECTED') {
+                    reqBanner.style.display = 'block';
+                    reqBanner.style.background = '#fff1f2';
+                    reqBanner.style.border = '1px solid #fecdd3';
+                    reqBanner.style.color = '#be123c';
+                    reqBanner.innerHTML = `
+                        <div style="display:flex; align-items:flex-start; gap:12px;">
+                            <i class="fas fa-circle-xmark" style="font-size:20px; margin-top:2px;"></i>
+                            <div>
+                                <div style="font-weight:700; font-size:14.5px;">Yêu cầu hủy đơn hàng đã bị Admin từ chối</div>
+                                <div style="font-size:13.5px; margin-top:4px;">Lý do từ chối: <strong>${order.cancelAdminNote || 'Không đủ điều kiện hủy theo chính sách vận chuyển.'}</strong></div>
+                            </div>
+                        </div>`;
+                } else {
+                    reqBanner.style.display = 'none';
+                }
+            }
 
             if (status === 'CHO_XAC_NHAN') {
                 statusBadge.innerHTML = '<span style="background: #fef3c7; color: #b45309; padding: 6px 12px; border-radius: 9999px;"><i class="fas fa-clock"></i> Chờ xác nhận</span>';
-                cancelWrap.style.display = 'block';
                 banner.style.display = 'none';
                 timelineCard.style.display = 'flex';
                 document.getElementById('step1').classList.add('step-done');
             } else if (status === 'DANG_XU_LY') {
                 statusBadge.innerHTML = '<span style="background: #e0e7ff; color: #3730a3; padding: 6px 12px; border-radius: 9999px;"><i class="fas fa-boxes-packing"></i> Đang xử lý</span>';
-                cancelWrap.style.display = 'none';
                 banner.style.display = 'none';
                 timelineCard.style.display = 'flex';
                 document.getElementById('step1').classList.add('step-done');
                 document.getElementById('line1').classList.add('line-done');
                 document.getElementById('step2').classList.add('step-done');
-            } else if (status === 'DANG_GIAO') {
-                statusBadge.innerHTML = '<span style="background: #dbeafe; color: #1e40af; padding: 6px 12px; border-radius: 9999px;"><i class="fas fa-truck-fast"></i> Đang giao hàng</span>';
-                cancelWrap.style.display = 'none';
+            } else if (status === 'DANG_CHUAN_BI') {
+                statusBadge.innerHTML = '<span style="background: #fef3c7; color: #b45309; padding: 6px 12px; border-radius: 9999px;"><i class="fas fa-box-open"></i> Đang chuẩn bị hàng</span>';
+                banner.style.display = 'none';
+                timelineCard.style.display = 'flex';
+                document.getElementById('step1').classList.add('step-done');
+                document.getElementById('line1').classList.add('line-done');
+                document.getElementById('step2').classList.add('step-done');
+            } else if (status === 'DA_BAN_GIAO') {
+                statusBadge.innerHTML = '<span style="background: #dbeafe; color: #1d4ed8; padding: 6px 12px; border-radius: 9999px;"><i class="fas fa-dolly"></i> Đã bàn giao vận chuyển</span>';
                 banner.style.display = 'none';
                 timelineCard.style.display = 'flex';
                 document.getElementById('step1').classList.add('step-done');
@@ -350,9 +398,17 @@
                 document.getElementById('step2').classList.add('step-done');
                 document.getElementById('line2').classList.add('line-done');
                 document.getElementById('step3').classList.add('step-done');
-            } else if (status === 'HOAN_THANH') {
+            } else if (status === 'DANG_GIAO') {
+                statusBadge.innerHTML = '<span style="background: #dbeafe; color: #1e40af; padding: 6px 12px; border-radius: 9999px;"><i class="fas fa-truck-fast"></i> Đang giao hàng</span>';
+                banner.style.display = 'none';
+                timelineCard.style.display = 'flex';
+                document.getElementById('step1').classList.add('step-done');
+                document.getElementById('line1').classList.add('line-done');
+                document.getElementById('step2').classList.add('step-done');
+                document.getElementById('line2').classList.add('line-done');
+                document.getElementById('step3').classList.add('step-done');
+            } else if (status === 'HOAN_THANH' || status === 'DA_GIAO') {
                 statusBadge.innerHTML = '<span style="background: #d1fae5; color: #065f46; padding: 6px 12px; border-radius: 9999px;"><i class="fas fa-circle-check"></i> Đã giao thành công</span>';
-                cancelWrap.style.display = 'none';
                 banner.style.display = 'none';
                 timelineCard.style.display = 'flex';
                 document.getElementById('step1').classList.add('step-done');
@@ -364,10 +420,70 @@
                 document.getElementById('step4').classList.add('step-done');
             } else if (status === 'DA_HUY') {
                 statusBadge.innerHTML = '<span style="background: #fee2e2; color: #991b1b; padding: 6px 12px; border-radius: 9999px;"><i class="fas fa-ban"></i> Đã hủy</span>';
-                cancelWrap.style.display = 'none';
                 banner.style.display = 'block';
                 document.getElementById('cancelledReasonText').textContent = order.cancelReason || 'Đơn hàng đã bị hủy theo quy định hoặc yêu cầu của khách hàng.';
+                const adminNoteLine = document.getElementById('cancelledAdminNoteLine');
+                if (adminNoteLine) {
+                    if (order.cancelAdminNote && order.cancelAdminNote !== order.cancelReason) {
+                        adminNoteLine.style.display = 'block';
+                        adminNoteLine.innerHTML = 'Phản hồi từ Admin: <strong>' + order.cancelAdminNote + '</strong>';
+                    } else {
+                        adminNoteLine.style.display = 'none';
+                    }
+                }
+                const refundNotice = document.getElementById('cancelledRefundNotice');
+                if (refundNotice) {
+                    if ((order.refundStatus || '').toUpperCase() === 'REFUNDED') {
+                        refundNotice.style.display = 'block';
+                        refundNotice.innerHTML = `<i class="fas fa-circle-check"></i> Hệ thống đã xử lý hoàn tiền trực tuyến: <strong>${order.formattedRefundAmount || order.formattedTotal}</strong>`;
+                    } else {
+                        refundNotice.style.display = 'none';
+                    }
+                }
                 timelineCard.style.display = 'none';
+            }
+
+            // Hiển thị nút hoặc thông báo hướng dẫn hủy / trả hàng theo đúng 6 quy tắc
+            const elig = typeof validateCustomerCancelEligibility === 'function'
+                ? validateCustomerCancelEligibility(order)
+                : { allowed: false, code: 'INVALID_STATUS', message: '' };
+
+            if (elig.allowed) {
+                cancelWrap.style.display = 'block';
+                cancelWrap.innerHTML = `
+                    <button type="button" id="btnCustomerCancel" onclick="requestCancelOrder()" style="background: #fff; color: #dc2626; border: 1.5px solid #dc2626; padding: 8px 18px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-ban"></i> Yêu cầu hủy đơn hàng
+                    </button>`;
+            } else if (reqStatus === 'PENDING') {
+                cancelWrap.style.display = 'block';
+                cancelWrap.innerHTML = `
+                    <button type="button" onclick="requestCancelOrder()" style="background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; padding: 8px 16px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-hourglass-half"></i> Đang chờ Admin duyệt hủy
+                    </button>`;
+            } else if (status === 'DA_BAN_GIAO' || status === 'DANG_GIAO' || (status === 'DANG_CHUAN_BI' && handedOver)) {
+                cancelWrap.style.display = 'block';
+                cancelWrap.innerHTML = `
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <span style="font-size:12.5px; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; padding:6px 12px; border-radius:8px; font-weight:600;">
+                            <i class="fas fa-truck-fast"></i> Đã bàn giao vận chuyển / đang giao — không thể hủy trực tiếp
+                        </span>
+                        <a href="/contact" style="background:#0284c7; color:#fff; padding:7px 14px; border-radius:8px; font-size:12.5px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-headset"></i> Liên hệ hỗ trợ (1900 6868)
+                        </a>
+                    </div>`;
+            } else if (status === 'HOAN_THANH' || status === 'DA_GIAO') {
+                cancelWrap.style.display = 'block';
+                cancelWrap.innerHTML = `
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <span style="font-size:12.5px; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; padding:6px 12px; border-radius:8px; font-weight:600;">
+                            <i class="fas fa-circle-check"></i> Đã giao thành công — không thể hủy đơn
+                        </span>
+                        <a href="/contact" style="background:#d97706; color:#fff; padding:7px 14px; border-radius:8px; font-size:12.5px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-rotate-left"></i> Yêu cầu trả hàng / hoàn tiền
+                        </a>
+                    </div>`;
+            } else {
+                cancelWrap.style.display = 'none';
             }
 
             if (order.transactionId) {
@@ -405,32 +521,22 @@
             document.getElementById('totGrandTotal').textContent = order.formattedTotal;
         }
 
-        async function requestCancelOrder() {
+        function requestCancelOrder() {
             if (!currentOrderData) return;
-            const orderCode = currentOrderData.orderCode;
-            const reason = prompt('Vui lòng nhập lý do hủy đơn hàng (không bắt buộc):', 'Tôi muốn thay đổi thông tin đặt hàng');
-            if (reason === null) return; // User clicked Cancel in prompt
-
-            try {
-                const res = await fetch('/api/orders/cancel', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        orderCode: orderCode,
-                        reason: reason.trim() || 'Khách hàng yêu cầu hủy đơn'
-                    })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    alert('Đơn hàng đã được hủy thành công.');
-                    await loadOrder();
-                } else {
-                    alert(data.message || 'Không thể hủy đơn hàng ở trạng thái hiện tại.');
+            if (typeof validateCustomerCancelEligibility === 'function') {
+                const elig = validateCustomerCancelEligibility(currentOrderData);
+                if (!elig.allowed) {
+                    if (typeof showToast === 'function') {
+                        showToast(elig.message, 'error');
+                    } else {
+                        alert(elig.message);
+                    }
+                    return;
                 }
-            } catch (err) {
-                console.error(err);
-                alert('Không thể hủy đơn hàng ở trạng thái hiện tại.');
             }
+            openCustomerCancelOrderModal(currentOrderData, async () => {
+                await loadOrder();
+            });
         }
 
         function copyOrderCode() {

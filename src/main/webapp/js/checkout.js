@@ -431,24 +431,33 @@ function getSortedVouchers(category) {
     const baseShipFee = subtotal >= 250000 ? 0 : 30000;
 
     const evaluated = list.map(v => {
-        const minOrder = v.minOrderValue || v.minOrder || 0;
-        const eligible = subtotal >= minOrder;
-        const missingAmount = eligible ? 0 : Math.max(0, minOrder - subtotal);
+        const minOrder = Number(v.minOrderAmount ?? v.minOrderValue ?? v.minOrder ?? 0);
+        const maxOrder = Number(v.maxOrderAmount ?? v.maxOrder ?? 0);
+        const maxDiscount = Number(v.maxDiscountAmount ?? v.maxDiscount ?? 0);
+        const tooLow = minOrder > 0 && subtotal < minOrder;
+        const tooHigh = maxOrder > 0 && subtotal > maxOrder;
+        const eligible = !tooLow && !tooHigh;
+        const missingAmount = tooLow ? Math.max(0, minOrder - subtotal) : 0;
+        const excessAmount = tooHigh ? Math.max(0, subtotal - maxOrder) : 0;
         let actualDiscount = 0;
 
         if (isShip) {
-            // Freeship / vận chuyển:
-            if (v.discountType === 'PERCENT') {
-                const discountVal = (baseShipFee > 0 ? baseShipFee : 30000) * ((v.discountValue || 100) / 100);
-                actualDiscount = (v.maxDiscount && v.maxDiscount > 0) ? Math.min(discountVal, v.maxDiscount) : discountVal;
+            // Freeship / vận chuyển: chỉ tính giảm thực tế nếu đang có phí vận chuyển (> 0)
+            if (baseShipFee > 0) {
+                if (v.discountType === 'PERCENT') {
+                    const discountVal = baseShipFee * ((v.discountValue || 100) / 100);
+                    actualDiscount = maxDiscount > 0 ? Math.min(discountVal, maxDiscount) : discountVal;
+                } else {
+                    actualDiscount = Math.min(baseShipFee, v.discountValue || 30000);
+                }
             } else {
-                actualDiscount = Math.min((baseShipFee > 0 ? baseShipFee : 30000), v.discountValue || 30000);
+                actualDiscount = 0;
             }
         } else {
             // Sản phẩm:
             if (v.discountType === 'PERCENT') {
                 const calc = subtotal * ((v.discountValue || 0) / 100);
-                actualDiscount = (v.maxDiscount && v.maxDiscount > 0) ? Math.min(calc, v.maxDiscount) : calc;
+                actualDiscount = maxDiscount > 0 ? Math.min(calc, maxDiscount) : calc;
             } else {
                 actualDiscount = Math.min(subtotal, v.discountValue || 0);
             }
@@ -457,8 +466,13 @@ function getSortedVouchers(category) {
         return {
             ...v,
             minOrder: minOrder,
+            maxOrder: maxOrder,
+            maxDiscount: maxDiscount,
+            tooLow: tooLow,
+            tooHigh: tooHigh,
             eligible: eligible,
             missingAmount: missingAmount,
+            excessAmount: excessAmount,
             actualDiscount: actualDiscount
         };
     });
@@ -476,7 +490,9 @@ function getSortedVouchers(category) {
             }
             return (b.discountValue || 0) - (a.discountValue || 0);
         }
-        return a.missingAmount - b.missingAmount;
+        const diffA = a.tooLow ? a.missingAmount : a.excessAmount;
+        const diffB = b.tooLow ? b.missingAmount : b.excessAmount;
+        return diffA - diffB;
     });
 
     // Đánh dấu mã hời nhất (phần tử đầu tiên nếu eligible và actualDiscount > 0)
@@ -553,12 +569,16 @@ function renderVoucherItemCard(v, category) {
         : '';
 
     let condHtml = '';
-    if (v.minOrder > 0) {
-        if (v.eligible) {
-            condHtml = `<span class="vcc-cond-ok"><i class="fas fa-check"></i> Đơn từ ${formatVNCurrency(v.minOrder)}</span>`;
-        } else {
-            condHtml = `<span class="vcc-cond-missing"><i class="fas fa-circle-exclamation"></i> Thiếu ${formatVNCurrency(v.missingAmount)} để dùng</span>`;
-        }
+    if (v.tooLow) {
+        condHtml = `<span class="vcc-cond-missing"><i class="fas fa-circle-exclamation"></i> Thiếu ${formatVNCurrency(v.missingAmount)} (Đơn từ ${formatVNCurrency(v.minOrder)})</span>`;
+    } else if (v.tooHigh) {
+        condHtml = `<span class="vcc-cond-missing"><i class="fas fa-circle-exclamation"></i> Chỉ áp dụng đơn tối đa ${formatVNCurrency(v.maxOrder)}</span>`;
+    } else if (v.minOrder > 0 && v.maxOrder > 0) {
+        condHtml = `<span class="vcc-cond-ok"><i class="fas fa-check"></i> Đơn ${formatVNCurrency(v.minOrder)} - ${formatVNCurrency(v.maxOrder)}</span>`;
+    } else if (v.minOrder > 0) {
+        condHtml = `<span class="vcc-cond-ok"><i class="fas fa-check"></i> Đơn từ ${formatVNCurrency(v.minOrder)}</span>`;
+    } else if (v.maxOrder > 0) {
+        condHtml = `<span class="vcc-cond-ok"><i class="fas fa-check"></i> Đơn tối đa ${formatVNCurrency(v.maxOrder)}</span>`;
     } else {
         condHtml = `<span class="vcc-cond-ok"><i class="fas fa-sparkles"></i> Mọi giá trị đơn hàng</span>`;
     }
@@ -577,9 +597,13 @@ function renderVoucherItemCard(v, category) {
             </button>
         `;
     } else {
+        const disabledLabel = v.tooHigh ? 'Vượt mức' : 'Chưa đủ';
+        const disabledTitle = v.tooHigh
+            ? `Đơn hàng vượt mức tối đa ${formatVNCurrency(v.maxOrder)}`
+            : `Cần thêm ${formatVNCurrency(v.missingAmount)} để đủ đơn tối thiểu ${formatVNCurrency(v.minOrder)}`;
         actionBtn = `
-            <button type="button" class="btn-vcc disabled" disabled title="Chưa đủ điều kiện">
-                Chưa đủ
+            <button type="button" class="btn-vcc disabled" disabled title="${escapeHtml(disabledTitle)}">
+                ${disabledLabel}
             </button>
         `;
     }

@@ -22,10 +22,16 @@ public class Order {
     private double totalAmount;
     private String paymentMethodCode; // COD, ONLINE
     private String paymentMethodName;
-    private String paymentStatus;     // PENDING, PAID, FAILED
-    private String orderStatus;       // CHO_XAC_NHAN, DANG_XU_LY, DANG_GIAO, HOAN_THANH, DA_HUY
+    private String paymentStatus;     // PENDING, PAID, FAILED, REFUNDED
+    private String orderStatus;       // CHO_XAC_NHAN, DANG_XU_LY, DANG_CHUAN_BI, DA_BAN_GIAO, DANG_GIAO, HOAN_THANH, DA_HUY
     private String note;
     private String cancelReason;
+    private boolean handedOverCarrier;
+    private String cancelRequestStatus = "NONE"; // NONE, PENDING, APPROVED, REJECTED
+    private String cancelAdminNote = "";
+    private String refundStatus = "NONE";        // NONE, REFUNDED, PENDING_REFUND
+    private double refundAmount = 0;
+    private String refundAt = "";
     private String transactionId;
     private String createdAt;
     private List<OrderItem> items = new ArrayList<>();
@@ -123,6 +129,40 @@ public class Order {
     public String getCancelReason() { return cancelReason != null ? cancelReason : ""; }
     public void setCancelReason(String cancelReason) { this.cancelReason = cancelReason; }
 
+    public boolean isHandedOverCarrier() {
+        return handedOverCarrier
+                || "DA_BAN_GIAO".equalsIgnoreCase(orderStatus)
+                || "DANG_GIAO".equalsIgnoreCase(orderStatus);
+    }
+    public void setHandedOverCarrier(boolean handedOverCarrier) { this.handedOverCarrier = handedOverCarrier; }
+
+    public String getCancelRequestStatus() {
+        return (cancelRequestStatus != null && !cancelRequestStatus.trim().isEmpty())
+                ? cancelRequestStatus.trim().toUpperCase()
+                : "NONE";
+    }
+    public void setCancelRequestStatus(String cancelRequestStatus) { this.cancelRequestStatus = cancelRequestStatus; }
+
+    public String getCancelAdminNote() { return cancelAdminNote != null ? cancelAdminNote : ""; }
+    public void setCancelAdminNote(String cancelAdminNote) { this.cancelAdminNote = cancelAdminNote; }
+
+    public String getRefundStatus() {
+        return (refundStatus != null && !refundStatus.trim().isEmpty())
+                ? refundStatus.trim().toUpperCase()
+                : "NONE";
+    }
+    public void setRefundStatus(String refundStatus) { this.refundStatus = refundStatus; }
+
+    public double getRefundAmount() { return refundAmount; }
+    public void setRefundAmount(double refundAmount) { this.refundAmount = refundAmount; }
+
+    public String getRefundAt() { return refundAt != null ? refundAt : ""; }
+    public void setRefundAt(String refundAt) { this.refundAt = refundAt; }
+
+    public String getFormattedRefundAmount() {
+        return new DecimalFormat("###,###,### đ").format(refundAmount);
+    }
+
     public String getTransactionId() { return transactionId; }
     public void setTransactionId(String transactionId) { this.transactionId = transactionId; }
 
@@ -150,7 +190,9 @@ public class Order {
     }
 
     public String getPaymentStatusBadge() {
-        if ("PAID".equalsIgnoreCase(paymentStatus)) {
+        if ("REFUNDED".equalsIgnoreCase(paymentStatus) || "REFUNDED".equalsIgnoreCase(refundStatus)) {
+            return "<span class=\"badge-pay badge-refunded\"><i class=\"fas fa-rotate-left\"></i> Đã hoàn tiền</span>";
+        } else if ("PAID".equalsIgnoreCase(paymentStatus) || "DA_THANH_TOAN".equalsIgnoreCase(paymentStatus)) {
             return "<span class=\"badge-pay badge-paid\"><i class=\"fas fa-circle-check\"></i> Đã thanh toán</span>";
         } else if ("FAILED".equalsIgnoreCase(paymentStatus)) {
             return "<span class=\"badge-pay badge-failed\"><i class=\"fas fa-circle-xmark\"></i> Thất bại</span>";
@@ -160,14 +202,20 @@ public class Order {
     }
 
     public String getOrderStatusBadge() {
-        switch (orderStatus) {
+        String st = orderStatus != null ? orderStatus.trim().toUpperCase() : "";
+        switch (st) {
             case "CHO_XAC_NHAN":
                 return "<span class=\"badge-order status-pending\"><i class=\"fas fa-hourglass-half\"></i> Chờ xác nhận</span>";
             case "DANG_XU_LY":
                 return "<span class=\"badge-order status-processing\"><i class=\"fas fa-boxes-packing\"></i> Đang xử lý</span>";
+            case "DANG_CHUAN_BI":
+                return "<span class=\"badge-order status-preparing\"><i class=\"fas fa-box-open\"></i> Đang chuẩn bị hàng</span>";
+            case "DA_BAN_GIAO":
+                return "<span class=\"badge-order status-handover\"><i class=\"fas fa-dolly\"></i> Đã bàn giao vận chuyển</span>";
             case "DANG_GIAO":
                 return "<span class=\"badge-order status-shipping\"><i class=\"fas fa-truck-fast\"></i> Đang giao hàng</span>";
             case "HOAN_THANH":
+            case "DA_GIAO":
                 return "<span class=\"badge-order status-completed\"><i class=\"fas fa-check-double\"></i> Hoàn thành</span>";
             case "DA_HUY":
                 return "<span class=\"badge-order status-cancelled\"><i class=\"fas fa-ban\"></i> Đã hủy</span>";
@@ -183,8 +231,10 @@ public class Order {
     public String getOrderStatusText() {
         if ("CHO_XAC_NHAN".equalsIgnoreCase(orderStatus)) return "Chờ xác nhận";
         if ("DANG_XU_LY".equalsIgnoreCase(orderStatus)) return "Đang xử lý";
+        if ("DANG_CHUAN_BI".equalsIgnoreCase(orderStatus)) return "Đang chuẩn bị hàng";
+        if ("DA_BAN_GIAO".equalsIgnoreCase(orderStatus)) return "Đã bàn giao vận chuyển";
         if ("DANG_GIAO".equalsIgnoreCase(orderStatus)) return "Đang giao hàng";
-        if ("HOAN_THANH".equalsIgnoreCase(orderStatus)) return "Đã hoàn thành";
+        if ("HOAN_THANH".equalsIgnoreCase(orderStatus) || "DA_GIAO".equalsIgnoreCase(orderStatus)) return "Đã giao thành công";
         if ("DA_HUY".equalsIgnoreCase(orderStatus)) return "Đã hủy";
         return orderStatus != null ? orderStatus : "";
     }

@@ -444,9 +444,24 @@
                     </div>
 
                     <!-- Ô nhập nội dung -->
-                    <div style="margin-bottom: 20px;">
+                    <div style="margin-bottom: 16px;">
                         <label for="reviewContentInput" style="display: block; font-size: 14px; font-weight: 600; color: #334155; margin-bottom: 6px;">Nội dung đánh giá <span style="color: #ef4444;">*</span></label>
                         <textarea id="reviewContentInput" rows="4" placeholder="Hãy chia sẻ cảm nhận của bạn về cuốn sách này (chất lượng nội dung, hình thức in ấn, thời gian giao hàng...)" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 14px; outline: none; resize: vertical;" required></textarea>
+                    </div>
+
+                    <!-- Đính kèm ảnh sản phẩm (Tùy chọn) -->
+                    <div style="margin-bottom: 20px;">
+                        <label style="display: block; font-size: 13.5px; font-weight: 600; color: #334155; margin-bottom: 8px;">
+                            <i class="fas fa-images" style="color: #0284c7; margin-right: 4px;"></i> Thêm hình ảnh sản phẩm (tùy chọn)
+                        </label>
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <input type="file" id="reviewImageInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="display: none;" onchange="handleReviewImagesSelected(this)">
+                            <button type="button" id="btnPickReviewImage" onclick="document.getElementById('reviewImageInput').click()" style="padding: 8px 14px; border: 1px dashed #0284c7; background: #f0f9ff; color: #0284c7; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                <i class="fas fa-camera"></i> Chọn ảnh từ máy
+                            </button>
+                            <span style="font-size: 12px; color: #64748b;">Tối đa 4 ảnh (JPG, PNG, WEBP ≤ 5MB)</span>
+                        </div>
+                        <div id="reviewImagePreviewList" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;"></div>
                     </div>
 
                     <!-- Nút gửi -->

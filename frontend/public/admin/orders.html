@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -149,6 +149,8 @@
         .btn-purple:hover { background: #6d28d9; }
         .btn-danger { background: #dc2626; color: #fff; }
         .btn-danger:hover { background: #b91c1c; }
+        .btn-warning { background: #d97706; color: #fff; }
+        .btn-warning:hover { background: #b45309; }
         .btn-outline { background: #ffffff; border: 1px solid #cbd5e1; color: #334155; }
         .btn-outline:hover { background: #f8fafc; border-color: #94a3b8; }
         .btn-sm {
@@ -234,9 +236,23 @@
         }
         .status-pending { background: #fef3c7; color: #b45309; }
         .status-processing { background: #e0f2fe; color: #0369a1; }
+        .status-preparing { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+        .status-handover { background: #dbeafe; color: #1d4ed8; }
         .status-shipping { background: #ede9fe; color: #6d28d9; }
         .status-delivered { background: #dcfce7; color: #15803d; }
         .status-cancelled { background: #fee2e2; color: #b91c1c; }
+        .cancel-req-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 5px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .cancel-req-pending { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .cancel-req-rejected { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
 
         .payment-badge {
             display: inline-flex;
@@ -249,6 +265,7 @@
             margin-top: 4px;
         }
         .pay-paid { background: #dcfce7; color: #166534; }
+        .pay-refunded { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
         .pay-pending { background: #fef3c7; color: #92400e; }
         .pay-failed { background: #fee2e2; color: #991b1b; }
 
@@ -642,6 +659,13 @@
                         </div>
                         <div class="stat-mini-icon icon-cancelled"><i class="fas fa-ban"></i></div>
                     </div>
+                    <div class="stat-mini-card" id="cardCancelPending" onclick="filterByStatCard('CANCEL_PENDING')">
+                        <div>
+                            <div class="stat-mini-title">Chờ duyệt hủy</div>
+                            <div class="stat-mini-value" id="statCancelPending" style="color:#b45309;">--</div>
+                        </div>
+                        <div class="stat-mini-icon" style="background:#ffedd5; color:#ea580c;"><i class="fas fa-user-clock"></i></div>
+                    </div>
                 </div>
 
                 <!-- 2. SEARCH & FILTER TOOLBAR -->
@@ -653,8 +677,11 @@
 
                     <select id="statusFilter" class="filter-select" onchange="applyFilters()">
                         <option value="ALL">-- Tất cả trạng thái --</option>
+                        <option value="CANCEL_PENDING">Yêu cầu hủy chờ duyệt</option>
                         <option value="CHO_XAC_NHAN">Chờ xác nhận</option>
                         <option value="DANG_XU_LY">Đang xử lý</option>
+                        <option value="DANG_CHUAN_BI">Đang chuẩn bị hàng</option>
+                        <option value="DA_BAN_GIAO">Đã bàn giao vận chuyển</option>
                         <option value="DANG_GIAO">Đang giao hàng</option>
                         <option value="HOAN_THANH">Giao thành công (Hoàn thành)</option>
                         <option value="DA_HUY">Đã hủy</option>
@@ -770,6 +797,48 @@
         </div>
     </div>
 
+    <!-- 5B. MODAL ADMIN DUYỆT / TỪ CHỐI YÊU CẦU HỦY ĐƠN HÀNG CỦA KHÁCH -->
+    <div class="modal-overlay" id="cancelDecisionModal" style="z-index: 10002;">
+        <div class="modal-card" style="max-width: 540px;">
+            <div class="modal-header" id="cancelDecisionHeader" style="background: #fffbeb; border-color: #fde68a;">
+                <h3 id="cancelDecisionTitle" style="color: #92400e;"><i class="fas fa-gavel"></i> Xử Lý Yêu Cầu Hủy Đơn</h3>
+                <button type="button" class="modal-close" onclick="closeCancelDecisionModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-top: 0; color: #334155; font-size: 14px;">
+                    Đơn hàng <strong id="decisionModalOrderCode" style="color:#2563eb; font-family:monospace;"></strong> — Trạng thái hiện tại: <strong id="decisionModalOrderStatus"></strong>
+                </p>
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 14px; font-size: 13px; color: #334155;">
+                    <div style="font-weight: 700; color: #0f172a; margin-bottom: 4px;"><i class="fas fa-comment-dots"></i> Lý do khách hàng yêu cầu hủy:</div>
+                    <div id="decisionModalCustomerReason" style="font-style: italic; color: #475569;">--</div>
+                </div>
+                <div id="decisionModalApproveInfo" style="display: none; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px;">
+                    <i class="fas fa-rotate-left"></i> <strong>Khi chấp nhận hủy:</strong> Đơn hàng chuyển sang <strong>Đã hủy</strong>, tự động <strong>hoàn trả tồn kho</strong><span id="decisionModalOnlineRefundText"></span>.
+                </div>
+                <div id="decisionModalRejectPresetWrap" style="display: none; margin-bottom: 12px;">
+                    <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">Chọn nhanh lý do từ chối:</label>
+                    <select id="decisionRejectPreset" class="filter-select" style="width: 100%;" onchange="onRejectPresetChange(this.value)">
+                        <option value="">-- Chọn lý do từ chối --</option>
+                        <option value="Đơn hàng đang được ưu tiên đóng gói chuẩn bị bàn giao vận chuyển, không thể hủy">Đơn hàng đang được ưu tiên đóng gói chuẩn bị bàn giao vận chuyển</option>
+                        <option value="Đơn hàng đặt riêng / khuyến mãi đặc biệt không áp dụng hủy sau khi xác nhận">Đơn hàng khuyến mãi đặc biệt không hỗ trợ hủy sau xác nhận</option>
+                        <option value="Đơn hàng đã chuyển sang bộ phận giao nhận để xuất kho">Đơn hàng đã chuyển bộ phận giao nhận xuất kho</option>
+                        <option value="Khác">Lý do khác (nhập bên dưới)</option>
+                    </select>
+                </div>
+                <div>
+                    <label id="decisionNoteLabel" style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">Ghi chú / Lý do phản hồi cho khách hàng:</label>
+                    <textarea id="decisionAdminNote" rows="3" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; box-sizing: border-box;" placeholder="Nhập phản hồi gửi tới khách hàng..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content: flex-end; gap: 8px;">
+                <button type="button" class="btn-action btn-outline" onclick="closeCancelDecisionModal()">Đóng</button>
+                <button type="button" class="btn-action btn-danger" id="btnSubmitCancelDecision" onclick="submitCancelDecision()">
+                    <i class="fas fa-check"></i> Xác Nhận
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- 6. MODAL XÁC NHẬN CHUYỂN TRẠNG THÁI / THAO TÁC ĐƠN HÀNG (CUSTOM POP-UP) -->
     <div class="modal-overlay" id="statusConfirmModal" style="z-index: 10001;">
         <div class="modal-card" style="max-width: 480px; overflow: hidden; border-radius: 18px; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);">
@@ -820,10 +889,20 @@
         const pageSize = 10;
         let currentTargetOrderCode = '';
         let globalAllOrders = [];
+        let adminOrdersMap = {};
+        let currentDecisionType = 'APPROVE';
 
         document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const targetCode = (urlParams.get('orderCode') || '').trim();
+            if (targetCode) {
+                document.getElementById('searchInput').value = targetCode;
+            }
             loadOrders();
             loadStatsSummary();
+            if (targetCode) {
+                setTimeout(() => viewOrderDetail(targetCode), 250);
+            }
         });
 
         // 1. Tải danh sách đơn hàng
@@ -886,10 +965,12 @@
                         const all = data.orders;
                         document.getElementById('statTotal').textContent = data.total || all.length;
                         document.getElementById('statPending').textContent = all.filter(o => o.orderStatus === 'CHO_XAC_NHAN').length;
-                        document.getElementById('statProcessing').textContent = all.filter(o => o.orderStatus === 'DANG_XU_LY').length;
-                        document.getElementById('statShipping').textContent = all.filter(o => o.orderStatus === 'DANG_GIAO').length;
+                        document.getElementById('statProcessing').textContent = all.filter(o => o.orderStatus === 'DANG_XU_LY' || o.orderStatus === 'DANG_CHUAN_BI').length;
+                        document.getElementById('statShipping').textContent = all.filter(o => o.orderStatus === 'DANG_GIAO' || o.orderStatus === 'DA_BAN_GIAO').length;
                         document.getElementById('statDelivered').textContent = all.filter(o => o.orderStatus === 'HOAN_THANH' || o.orderStatus === 'DA_GIAO').length;
                         document.getElementById('statCancelled').textContent = all.filter(o => o.orderStatus === 'DA_HUY').length;
+                        const cpEl = document.getElementById('statCancelPending');
+                        if (cpEl) cpEl.textContent = all.filter(o => (o.cancelRequestStatus || '').toUpperCase() === 'PENDING').length;
                     }
                 }
             } catch (e) {
@@ -913,12 +994,18 @@
 
             let html = '';
             orders.forEach((o, index) => {
-                const st = o.orderStatus;
+                adminOrdersMap[o.orderCode] = o;
+                const st = (o.orderStatus || '').toUpperCase();
+                const reqSt = (o.cancelRequestStatus || 'NONE').toUpperCase();
                 let statusBadge = '';
                 if (st === 'CHO_XAC_NHAN') {
                     statusBadge = `<span class="status-badge status-pending"><i class="fas fa-hourglass-half"></i> Chờ xác nhận</span>`;
                 } else if (st === 'DANG_XU_LY') {
                     statusBadge = `<span class="status-badge status-processing"><i class="fas fa-boxes-packing"></i> Đang xử lý</span>`;
+                } else if (st === 'DANG_CHUAN_BI') {
+                    statusBadge = `<span class="status-badge status-preparing"><i class="fas fa-box-open"></i> Đang chuẩn bị hàng</span>`;
+                } else if (st === 'DA_BAN_GIAO') {
+                    statusBadge = `<span class="status-badge status-handover"><i class="fas fa-dolly"></i> Đã bàn giao ĐVVC</span>`;
                 } else if (st === 'DANG_GIAO') {
                     statusBadge = `<span class="status-badge status-shipping"><i class="fas fa-truck-fast"></i> Đang giao</span>`;
                 } else if (st === 'HOAN_THANH' || st === 'DA_GIAO') {
@@ -929,11 +1016,22 @@
                     statusBadge = `<span class="status-badge status-pending">${escHtml(st)}</span>`;
                 }
 
+                let cancelReqPill = '';
+                if (st !== 'DA_HUY' && reqSt === 'PENDING') {
+                    cancelReqPill = `<div class="cancel-req-pill cancel-req-pending"><i class="fas fa-user-clock"></i> Chờ duyệt hủy</div>`;
+                } else if (st !== 'DA_HUY' && reqSt === 'REJECTED') {
+                    cancelReqPill = `<div class="cancel-req-pill cancel-req-rejected"><i class="fas fa-times-circle"></i> Đã từ chối hủy</div>`;
+                }
+
                 // Payment badge
                 let payBadge = '';
-                if (o.paymentStatus === 'PAID') {
+                const pSt = (o.paymentStatus || '').toUpperCase();
+                const rSt = (o.refundStatus || 'NONE').toUpperCase();
+                if (pSt === 'REFUNDED' || rSt === 'REFUNDED') {
+                    payBadge = `<span class="payment-badge pay-refunded"><i class="fas fa-rotate-left"></i> Đã hoàn tiền</span>`;
+                } else if (pSt === 'PAID' || pSt === 'DA_THANH_TOAN') {
                     payBadge = `<span class="payment-badge pay-paid"><i class="fas fa-check"></i> Đã thanh toán</span>`;
-                } else if (o.paymentStatus === 'FAILED') {
+                } else if (pSt === 'FAILED') {
                     payBadge = `<span class="payment-badge pay-failed"><i class="fas fa-times"></i> Thất bại</span>`;
                 } else {
                     payBadge = `<span class="payment-badge pay-pending"><i class="fas fa-clock"></i> Chưa TT</span>`;
@@ -946,7 +1044,16 @@
                     </button>
                 `;
 
-                if (st === 'CHO_XAC_NHAN') {
+                if (st !== 'DA_HUY' && reqSt === 'PENDING') {
+                    actionBtns += `
+                        <button type="button" class="btn-action btn-danger btn-sm" onclick="openCancelDecisionModal('${escHtml(o.orderCode)}', 'APPROVE')" title="Chấp nhận yêu cầu hủy của khách">
+                            <i class="fas fa-check"></i> Duyệt hủy
+                        </button>
+                        <button type="button" class="btn-action btn-warning btn-sm" onclick="openCancelDecisionModal('${escHtml(o.orderCode)}', 'REJECT')" title="Từ chối yêu cầu hủy của khách">
+                            <i class="fas fa-xmark"></i> Từ chối
+                        </button>
+                    `;
+                } else if (st === 'CHO_XAC_NHAN') {
                     actionBtns += `
                         <button type="button" class="btn-action btn-success btn-sm" onclick="confirmOrder('${escHtml(o.orderCode)}')" title="Xác nhận đơn và chuyển sang Đang xử lý">
                             <i class="fas fa-check"></i> Xác nhận
@@ -957,11 +1064,29 @@
                     `;
                 } else if (st === 'DANG_XU_LY') {
                     actionBtns += `
+                        <button type="button" class="btn-action btn-info btn-sm" onclick="updateOrderStatus('${escHtml(o.orderCode)}', 'DANG_CHUAN_BI')" title="Chuyển sang Đang chuẩn bị hàng">
+                            <i class="fas fa-box-open"></i> Chuẩn bị
+                        </button>
                         <button type="button" class="btn-action btn-purple btn-sm" onclick="updateOrderStatus('${escHtml(o.orderCode)}', 'DANG_GIAO')" title="Đóng gói xong và bàn giao vận chuyển">
                             <i class="fas fa-truck-fast"></i> Giao hàng
                         </button>
                         <button type="button" class="btn-action btn-danger btn-sm" onclick="openCancelModal('${escHtml(o.orderCode)}')" title="Hủy đơn hàng">
                             <i class="fas fa-ban"></i> Hủy
+                        </button>
+                    `;
+                } else if (st === 'DANG_CHUAN_BI') {
+                    actionBtns += `
+                        <button type="button" class="btn-action btn-purple btn-sm" onclick="updateOrderStatus('${escHtml(o.orderCode)}', 'DA_BAN_GIAO')" title="Xác nhận đã bàn giao cho đơn vị vận chuyển">
+                            <i class="fas fa-dolly"></i> Bàn giao ĐVVC
+                        </button>
+                        <button type="button" class="btn-action btn-danger btn-sm" onclick="openCancelModal('${escHtml(o.orderCode)}')" title="Hủy đơn hàng">
+                            <i class="fas fa-ban"></i> Hủy
+                        </button>
+                    `;
+                } else if (st === 'DA_BAN_GIAO') {
+                    actionBtns += `
+                        <button type="button" class="btn-action btn-purple btn-sm" onclick="updateOrderStatus('${escHtml(o.orderCode)}', 'DANG_GIAO')" title="Cập nhật đang giao hàng">
+                            <i class="fas fa-truck-fast"></i> Đang giao
                         </button>
                     `;
                 } else if (st === 'DANG_GIAO') {
@@ -1002,9 +1127,10 @@
                         </td>
                         <td style="text-align: center;">
                             ${statusBadge}
+                            ${cancelReqPill}
                         </td>
                         <td style="text-align: center;">
-                            <div class="action-btn-group" style="justify-content: center;">
+                            <div class="action-btn-group" style="justify-content: center; flex-wrap: wrap;">
                                 ${actionBtns}
                             </div>
                         </td>
@@ -1063,6 +1189,7 @@
             else if (status === 'DANG_GIAO') document.getElementById('cardShipping').classList.add('active');
             else if (status === 'HOAN_THANH') document.getElementById('cardDelivered').classList.add('active');
             else if (status === 'DA_HUY') document.getElementById('cardCancelled').classList.add('active');
+            else if (status === 'CANCEL_PENDING' && document.getElementById('cardCancelPending')) document.getElementById('cardCancelPending').classList.add('active');
 
             document.getElementById('statusFilter').value = status;
             applyFilters();
@@ -1110,28 +1237,57 @@
         }
 
         function renderOrderDetailModalContent(order) {
+            adminOrdersMap[order.orderCode] = order;
+            const st = (order.orderStatus || '').toUpperCase();
+            const reqSt = (order.cancelRequestStatus || 'NONE').toUpperCase();
             let cancelBannerHtml = '';
-            if (order.orderStatus === 'DA_HUY') {
+            if (st === 'DA_HUY') {
+                const refundLine = ((order.refundStatus || '').toUpperCase() === 'REFUNDED')
+                    ? `<div style="margin-top:6px; color:#047857; font-weight:600;"><i class="fas fa-rotate-left"></i> Đã hoàn tiền trực tuyến: ${escHtml(order.formattedRefundAmount || order.formattedTotal)}</div>`
+                    : '';
                 cancelBannerHtml = `
                     <div class="cancelled-alert-banner">
                         <i class="fas fa-circle-exclamation"></i>
                         <div>
                             <strong style="display:block; font-size:14px; margin-bottom:4px;">ĐƠN HÀNG NÀY ĐÃ BỊ HỦY</strong>
                             <span>Lý do hủy: <em>${escHtml(order.cancelReason || 'Không có lý do chi tiết')}</em></span>
+                            ${order.cancelAdminNote ? `<div style="margin-top:4px; font-size:13px;">Ghi chú Admin: <strong>${escHtml(order.cancelAdminNote)}</strong></div>` : ''}
+                            ${refundLine}
                         </div>
+                    </div>`;
+            } else if (reqSt === 'PENDING') {
+                cancelBannerHtml = `
+                    <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:14px 16px; border-radius:10px; margin-bottom:18px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                        <div style="display:flex; align-items:flex-start; gap:12px; flex:1;">
+                            <i class="fas fa-user-clock" style="font-size:20px; margin-top:2px;"></i>
+                            <div>
+                                <strong style="display:block; font-size:14px; margin-bottom:4px;">KHÁCH HÀNG ĐANG YÊU CẦU HỦY ĐƠN HÀNG NÀY</strong>
+                                <div style="font-size:13px;">Lý do khách chọn: <em>${escHtml(order.cancelReason || 'Không có lý do')}</em></div>
+                                <div style="font-size:12.5px; margin-top:4px; color:#78350f;">Vui lòng xem xét Chấp nhận hủy (sẽ hoàn tồn kho &amp; hoàn tiền nếu đã thanh toán online) hoặc Từ chối hủy kèm lý do.</div>
+                            </div>
+                        </div>
+                    </div>`;
+            } else if (reqSt === 'REJECTED') {
+                cancelBannerHtml = `
+                    <div style="background:#fff1f2; border:1px solid #fecdd3; color:#be123c; padding:12px 16px; border-radius:10px; margin-bottom:18px; font-size:13px;">
+                        <strong><i class="fas fa-circle-xmark"></i> Yêu cầu hủy trước đó đã bị từ chối:</strong> ${escHtml(order.cancelAdminNote || '')}
                     </div>`;
             }
 
             let statusBadge = '';
-            if (order.orderStatus === 'CHO_XAC_NHAN') {
+            if (st === 'CHO_XAC_NHAN') {
                 statusBadge = `<span class="status-badge status-pending"><i class="fas fa-hourglass-half"></i> Chờ xác nhận</span>`;
-            } else if (order.orderStatus === 'DANG_XU_LY') {
+            } else if (st === 'DANG_XU_LY') {
                 statusBadge = `<span class="status-badge status-processing"><i class="fas fa-boxes-packing"></i> Đang xử lý</span>`;
-            } else if (order.orderStatus === 'DANG_GIAO') {
+            } else if (st === 'DANG_CHUAN_BI') {
+                statusBadge = `<span class="status-badge status-preparing"><i class="fas fa-box-open"></i> Đang chuẩn bị hàng</span>`;
+            } else if (st === 'DA_BAN_GIAO') {
+                statusBadge = `<span class="status-badge status-handover"><i class="fas fa-dolly"></i> Đã bàn giao vận chuyển</span>`;
+            } else if (st === 'DANG_GIAO') {
                 statusBadge = `<span class="status-badge status-shipping"><i class="fas fa-truck-fast"></i> Đang giao</span>`;
-            } else if (order.orderStatus === 'HOAN_THANH' || order.orderStatus === 'DA_GIAO') {
+            } else if (st === 'HOAN_THANH' || st === 'DA_GIAO') {
                 statusBadge = `<span class="status-badge status-delivered"><i class="fas fa-check-double"></i> Đã giao (Hoàn thành)</span>`;
-            } else if (order.orderStatus === 'DA_HUY') {
+            } else if (st === 'DA_HUY') {
                 statusBadge = `<span class="status-badge status-cancelled"><i class="fas fa-ban"></i> Đã hủy</span>`;
             }
 
@@ -1178,7 +1334,7 @@
                         <div class="info-row"><span class="label">Trạng thái đơn:</span><span class="value">${statusBadge}</span></div>
                         <div class="info-row"><span class="label">Thời gian đặt:</span><span class="value">${escHtml(order.createdAt)}</span></div>
                         <div class="info-row"><span class="label">Hình thức TT:</span><span class="value">${escHtml(order.paymentMethodName || order.paymentMethodCode)}</span></div>
-                        <div class="info-row"><span class="label">Trạng thái TT:</span><span class="value">${order.paymentStatus === 'PAID' ? '<span style="color:#16a34a;"><i class="fas fa-check-circle"></i> Đã thanh toán</span>' : '<span style="color:#d97706;"><i class="fas fa-clock"></i> Chưa thanh toán</span>'}</span></div>
+                        <div class="info-row"><span class="label">Trạng thái TT:</span><span class="value">${(order.paymentStatus === 'REFUNDED' || order.refundStatus === 'REFUNDED') ? '<span style="color:#047857;font-weight:700;"><i class="fas fa-rotate-left"></i> Đã hoàn tiền (' + escHtml(order.formattedRefundAmount || order.formattedTotal) + ')</span>' : ((order.paymentStatus === 'PAID' || order.paymentStatus === 'DA_THANH_TOAN') ? '<span style="color:#16a34a;"><i class="fas fa-check-circle"></i> Đã thanh toán</span>' : '<span style="color:#d97706;"><i class="fas fa-clock"></i> Chưa thanh toán</span>')}</span></div>
                         ${order.transactionId ? `<div class="info-row"><span class="label">Mã giao dịch:</span><span class="value" style="font-family:monospace;">${escHtml(order.transactionId)}</span></div>` : ''}
                     </div>
                 </div>
@@ -1217,7 +1373,16 @@
             let footerBtns = `<button type="button" class="btn-action btn-outline" onclick="closeOrderDetailModal()">Đóng cửa sổ</button>`;
             let rightBtns = '';
 
-            if (order.orderStatus === 'CHO_XAC_NHAN') {
+            if (st !== 'DA_HUY' && reqSt === 'PENDING') {
+                rightBtns = `
+                    <button type="button" class="btn-action btn-warning" onclick="closeOrderDetailModal(); openCancelDecisionModal('${escHtml(order.orderCode)}', 'REJECT')">
+                        <i class="fas fa-xmark"></i> Từ chối yêu cầu hủy
+                    </button>
+                    <button type="button" class="btn-action btn-danger" onclick="closeOrderDetailModal(); openCancelDecisionModal('${escHtml(order.orderCode)}', 'APPROVE')">
+                        <i class="fas fa-check"></i> Chấp nhận hủy đơn
+                    </button>
+                `;
+            } else if (st === 'CHO_XAC_NHAN') {
                 rightBtns = `
                     <button type="button" class="btn-action btn-danger" onclick="closeOrderDetailModal(); openCancelModal('${escHtml(order.orderCode)}')">
                         <i class="fas fa-ban"></i> Hủy đơn hàng
@@ -1226,16 +1391,34 @@
                         <i class="fas fa-check"></i> Xác nhận đơn hàng
                     </button>
                 `;
-            } else if (order.orderStatus === 'DANG_XU_LY') {
+            } else if (st === 'DANG_XU_LY') {
                 rightBtns = `
                     <button type="button" class="btn-action btn-danger" onclick="closeOrderDetailModal(); openCancelModal('${escHtml(order.orderCode)}')">
                         <i class="fas fa-ban"></i> Hủy đơn hàng
+                    </button>
+                    <button type="button" class="btn-action btn-info" onclick="closeOrderDetailModal(); updateOrderStatus('${escHtml(order.orderCode)}', 'DANG_CHUAN_BI')">
+                        <i class="fas fa-box-open"></i> Đang chuẩn bị hàng
                     </button>
                     <button type="button" class="btn-action btn-purple" onclick="closeOrderDetailModal(); updateOrderStatus('${escHtml(order.orderCode)}', 'DANG_GIAO')">
                         <i class="fas fa-truck-fast"></i> Bàn giao vận chuyển
                     </button>
                 `;
-            } else if (order.orderStatus === 'DANG_GIAO') {
+            } else if (st === 'DANG_CHUAN_BI') {
+                rightBtns = `
+                    <button type="button" class="btn-action btn-danger" onclick="closeOrderDetailModal(); openCancelModal('${escHtml(order.orderCode)}')">
+                        <i class="fas fa-ban"></i> Hủy đơn hàng
+                    </button>
+                    <button type="button" class="btn-action btn-purple" onclick="closeOrderDetailModal(); updateOrderStatus('${escHtml(order.orderCode)}', 'DA_BAN_GIAO')">
+                        <i class="fas fa-dolly"></i> Bàn giao vận chuyển
+                    </button>
+                `;
+            } else if (st === 'DA_BAN_GIAO') {
+                rightBtns = `
+                    <button type="button" class="btn-action btn-purple" onclick="closeOrderDetailModal(); updateOrderStatus('${escHtml(order.orderCode)}', 'DANG_GIAO')">
+                        <i class="fas fa-truck-fast"></i> Chuyển sang Đang giao
+                    </button>
+                `;
+            } else if (st === 'DANG_GIAO') {
                 rightBtns = `
                     <button type="button" class="btn-action btn-success" onclick="closeOrderDetailModal(); updateOrderStatus('${escHtml(order.orderCode)}', 'HOAN_THANH')">
                         <i class="fas fa-check-double"></i> Đã giao hàng thành công
@@ -1370,7 +1553,33 @@
             };
 
             let config = {};
-            if (newStatus === 'DANG_GIAO') {
+            if (newStatus === 'DANG_CHUAN_BI') {
+                config = {
+                    title: 'Chuyển Sang Đang Chuẩn Bị Hàng',
+                    orderCode: orderCode,
+                    promptText: 'Bạn xác nhận chuyển đơn hàng sang trạng thái:',
+                    iconClass: 'fas fa-box-open',
+                    iconBg: '#fff7ed',
+                    iconColor: '#ea580c',
+                    statusBadgeHtml: `<span class="status-badge status-preparing"><i class="fas fa-box-open"></i> Đang chuẩn bị hàng (Chưa bàn giao ĐVVC)</span>`,
+                    noteText: 'Kho đang đóng gói kiện hàng. Chưa bàn giao cho đơn vị vận chuyển.',
+                    confirmBtnText: 'Xác Nhận Chuẩn Bị',
+                    confirmBtnClass: 'btn-info'
+                };
+            } else if (newStatus === 'DA_BAN_GIAO') {
+                config = {
+                    title: 'Xác Nhận Đã Bàn Giao Vận Chuyển',
+                    orderCode: orderCode,
+                    promptText: 'Bạn xác nhận chuyển đơn hàng sang trạng thái:',
+                    iconClass: 'fas fa-dolly',
+                    iconBg: '#dbeafe',
+                    iconColor: '#1d4ed8',
+                    statusBadgeHtml: `<span class="status-badge status-handover"><i class="fas fa-dolly"></i> Đã bàn giao vận chuyển</span>`,
+                    noteText: 'Kiện hàng đã bàn giao cho đơn vị vận chuyển. Khách hàng không thể tự hủy đơn trực tiếp sau bước này.',
+                    confirmBtnText: 'Xác Nhận Bàn Giao',
+                    confirmBtnClass: 'btn-purple'
+                };
+            } else if (newStatus === 'DANG_GIAO') {
                 config = {
                     title: 'Xác Nhận Bàn Giao Vận Chuyển',
                     orderCode: orderCode,
@@ -1494,6 +1703,114 @@
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-ban"></i> Xác Nhận Hủy Đơn';
+            }
+        }
+
+        // 7B. Admin xử lý Chấp nhận / Từ chối yêu cầu hủy đơn từ khách
+        function openCancelDecisionModal(orderCode, decisionType) {
+            currentTargetOrderCode = orderCode;
+            currentDecisionType = decisionType === 'REJECT' ? 'REJECT' : 'APPROVE';
+            const ord = adminOrdersMap[orderCode] || {};
+
+            document.getElementById('decisionModalOrderCode').textContent = '#' + orderCode;
+            document.getElementById('decisionModalOrderStatus').textContent = ord.orderStatusText || ord.orderStatus || '--';
+            document.getElementById('decisionModalCustomerReason').textContent = ord.cancelReason || 'Khách hàng yêu cầu hủy đơn hàng';
+            document.getElementById('decisionAdminNote').value = '';
+            document.getElementById('decisionRejectPreset').value = '';
+
+            const header = document.getElementById('cancelDecisionHeader');
+            const title = document.getElementById('cancelDecisionTitle');
+            const approveInfo = document.getElementById('decisionModalApproveInfo');
+            const rejectWrap = document.getElementById('decisionModalRejectPresetWrap');
+            const noteLabel = document.getElementById('decisionNoteLabel');
+            const btn = document.getElementById('btnSubmitCancelDecision');
+
+            if (currentDecisionType === 'APPROVE') {
+                header.style.background = '#fef2f2';
+                header.style.borderColor = '#fecaca';
+                title.style.color = '#b91c1c';
+                title.innerHTML = '<i class="fas fa-check-circle"></i> Chấp Nhận Yêu Cầu Hủy Đơn';
+                approveInfo.style.display = 'block';
+                rejectWrap.style.display = 'none';
+                noteLabel.innerHTML = 'Ghi chú phản hồi cho khách hàng (tùy chọn):';
+
+                const payCode = (ord.paymentMethodCode || 'COD').toUpperCase();
+                const paySt = (ord.paymentStatus || '').toUpperCase();
+                const isOnlinePaid = payCode !== 'COD' && (paySt === 'PAID' || paySt === 'DA_THANH_TOAN');
+                document.getElementById('decisionModalOnlineRefundText').innerHTML = isOnlinePaid
+                    ? ` và <strong>hoàn tiền ${escHtml(ord.formattedTotal || '')}</strong> cho giao dịch online`
+                    : '';
+
+                btn.className = 'btn-action btn-danger';
+                btn.innerHTML = '<i class="fas fa-check"></i> Chấp Nhận Hủy Đơn';
+            } else {
+                header.style.background = '#fffbeb';
+                header.style.borderColor = '#fde68a';
+                title.style.color = '#92400e';
+                title.innerHTML = '<i class="fas fa-xmark-circle"></i> Từ Chối Yêu Cầu Hủy Đơn';
+                approveInfo.style.display = 'none';
+                rejectWrap.style.display = 'block';
+                noteLabel.innerHTML = 'Lý do từ chối gửi tới khách hàng <span style="color:red;">*</span>:';
+
+                btn.className = 'btn-action btn-warning';
+                btn.innerHTML = '<i class="fas fa-paper-plane"></i> Xác Nhận Từ Chối';
+            }
+
+            document.getElementById('cancelDecisionModal').classList.add('active');
+        }
+
+        function closeCancelDecisionModal() {
+            document.getElementById('cancelDecisionModal').classList.remove('active');
+        }
+
+        function onRejectPresetChange(val) {
+            const input = document.getElementById('decisionAdminNote');
+            if (val && val !== 'Khác') {
+                input.value = val;
+            } else if (val === 'Khác') {
+                input.value = '';
+                input.focus();
+            }
+        }
+
+        async function submitCancelDecision() {
+            const note = document.getElementById('decisionAdminNote').value.trim();
+            if (currentDecisionType === 'REJECT' && !note) {
+                showToast('Vui lòng nhập lý do từ chối yêu cầu hủy đơn!', 'error');
+                document.getElementById('decisionAdminNote').focus();
+                return;
+            }
+
+            const btn = document.getElementById('btnSubmitCancelDecision');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Đang xử lý...';
+
+            try {
+                const res = await fetch('/api/admin/orders/cancel-decision', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        orderCode: currentTargetOrderCode,
+                        decision: currentDecisionType,
+                        adminNote: note
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    closeCancelDecisionModal();
+                    showToast(data.message || 'Đã xử lý yêu cầu hủy đơn thành công!', 'success');
+                    loadOrders();
+                    loadStatsSummary();
+                } else {
+                    showToast(data.message || 'Không thể xử lý yêu cầu hủy đơn.', 'error');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi kết nối khi xử lý yêu cầu hủy đơn.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
             }
         }
 

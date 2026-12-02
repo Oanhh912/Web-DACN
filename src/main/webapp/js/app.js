@@ -3294,6 +3294,8 @@ window.hideSuggestions = hideSuggestions;
    ========================================================================== */
 let currentReviewBookId = null;
 let currentReviewEligibility = null;
+let selectedReviewImages = [];
+let reviewImageUploadingCount = 0;
 
 function initBookReviews() {
     const bookIdInput = document.getElementById('reviewBookId');
@@ -3400,6 +3402,13 @@ function loadBookReviews(bookId) {
 
                 const avatarSrc = r.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150';
                 const displayName = r.fullName || r.username || 'Khách hàng';
+                const imgs = Array.isArray(r.images) ? r.images.filter(Boolean) : [];
+                let imagesHtml = '';
+                if (imgs.length > 0) {
+                    imagesHtml = `<div class="review-images-gallery" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">`
+                        + imgs.map(imgUrl => `<img src="${escapeHtml(imgUrl)}" alt="Ảnh đánh giá sản phẩm" onclick="openReviewImageLightbox('${escapeHtml(imgUrl)}')" style="width: 78px; height: 78px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0; cursor: zoom-in; transition: transform 0.15s;" onmouseover="this.style.transform='scale(1.04)'" onmouseout="this.style.transform='scale(1)'" onerror="this.style.display='none'">`).join('')
+                        + `</div>`;
+                }
 
                 html += `
                     <div class="review-item-card" style="padding: 16px 0; border-bottom: 1px solid #f1f5f9; display: flex; gap: 14px; align-items: flex-start;">
@@ -3414,6 +3423,7 @@ function loadBookReviews(bookId) {
                                 <span style="font-size: 12px; color: #16a34a; margin-left: 8px; font-weight: 500;"><i class="fas fa-circle-check"></i> Đã mua hàng tại Bookora</span>
                             </div>
                             <div class="review-content-text" style="font-size: 14px; color: #334155; line-height: 1.5; white-space: pre-line;">${escapeHtml(r.content || '')}</div>
+                            ${imagesHtml}
                         </div>
                     </div>`;
             });
@@ -3428,6 +3438,7 @@ function loadBookReviews(bookId) {
 
 function checkReviewEligibility(bookId) {
     const textEl = document.getElementById('eligibilityStatusText');
+    const openBtn = document.getElementById('btnOpenReviewModal');
 
     fetch(`/api/reviews/eligible?bookId=${bookId}`)
         .then(res => res.json())
@@ -3435,16 +3446,23 @@ function checkReviewEligibility(bookId) {
             currentReviewEligibility = data;
             if (!data.loggedIn) {
                 if (textEl) textEl.innerHTML = `<span style="color:#d97706;"><i class="fas fa-lock"></i> Vui lòng <a href="login" style="color:#0284c7; font-weight:600; text-decoration:underline;">đăng nhập</a> để gửi đánh giá sản phẩm.</span>`;
+            } else if (data.hasReviewed) {
+                if (textEl) textEl.innerHTML = `<span style="color:#059669; font-weight:600;"><i class="fas fa-circle-check"></i> Bạn đã đánh giá sản phẩm này rồi (mỗi khách hàng chỉ được đánh giá 1 lần).</span>`;
+                if (openBtn) {
+                    openBtn.innerHTML = '<i class="fas fa-check-circle"></i> Đã đánh giá';
+                    openBtn.style.background = '#e2e8f0';
+                    openBtn.style.color = '#475569';
+                    openBtn.style.cursor = 'not-allowed';
+                    openBtn.title = 'Bạn đã đánh giá sản phẩm này rồi';
+                }
             } else if (data.eligible) {
                 if (textEl) textEl.innerHTML = `<span style="color:#16a34a; font-weight:600;"><i class="fas fa-circle-check"></i> Bạn đã mua sách này và đơn hàng đã giao thành công. Đủ điều kiện gửi đánh giá!</span>`;
-                if (data.hasReviewed && data.existingReview) {
-                    const input = document.getElementById('reviewContentInput');
-                    if (input && data.existingReview.content) {
-                        input.value = data.existingReview.content;
-                    }
-                    if (data.existingReview.rating) {
-                        selectReviewStar(data.existingReview.rating);
-                    }
+                if (openBtn) {
+                    openBtn.innerHTML = '<i class="fas fa-pen"></i> Viết đánh giá';
+                    openBtn.style.background = '#0284c7';
+                    openBtn.style.color = 'white';
+                    openBtn.style.cursor = 'pointer';
+                    openBtn.title = 'Viết đánh giá sản phẩm';
                 }
             } else {
                 if (textEl) textEl.innerHTML = `<span style="color:#dc2626;"><i class="fas fa-circle-xmark"></i> ${escapeHtml(data.message)}</span>`;
@@ -3468,11 +3486,25 @@ function openReviewModal(bookId, orderId) {
         return;
     }
 
+    if (currentReviewEligibility && currentReviewEligibility.hasReviewed) {
+        showToast("ℹ️ Bạn đã đánh giá sản phẩm này rồi! Mỗi khách hàng chỉ được đánh giá 1 lần.");
+        return;
+    }
+
     if (currentReviewEligibility && !currentReviewEligibility.eligible) {
         const msg = currentReviewEligibility.message || "Bạn chỉ có thể đánh giá sách đã mua!";
         showToast(`⚠️ ${msg}`);
         return;
     }
+
+    selectedReviewImages = [];
+    reviewImageUploadingCount = 0;
+    const imgInput = document.getElementById('reviewImageInput');
+    if (imgInput) imgInput.value = '';
+    const contentInput = document.getElementById('reviewContentInput');
+    if (contentInput) contentInput.value = '';
+    selectReviewStar(5);
+    renderReviewImagePreviews();
 
     const modal = document.getElementById('reviewModal');
     const alertBox = document.getElementById('reviewAlertBox');
@@ -3486,6 +3518,119 @@ function openReviewModal(bookId, orderId) {
     if (modal) {
         modal.style.display = 'flex';
     }
+}
+
+function handleReviewImagesSelected(input) {
+    if (!input || !input.files || input.files.length === 0) return;
+    const files = Array.from(input.files);
+    const remainingSlots = 4 - selectedReviewImages.length;
+
+    if (remainingSlots <= 0) {
+        showToast("⚠️ Bạn chỉ được đính kèm tối đa 4 hình ảnh cho mỗi đánh giá.");
+        input.value = '';
+        return;
+    }
+
+    const toProcess = files.slice(0, remainingSlots);
+    if (files.length > remainingSlots) {
+        showToast(`ℹ️ Đã chọn ${remainingSlots} ảnh đầu tiên (tối đa 4 ảnh).`);
+    }
+
+    toProcess.forEach(file => {
+        if (!file.type.startsWith('image/')) {
+            showToast(`⚠️ File "${file.name}" không phải hình ảnh hợp lệ.`);
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            showToast(`⚠️ Ảnh "${file.name}" vượt quá giới hạn 5MB.`);
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            const base64Data = ev.target.result;
+            reviewImageUploadingCount++;
+            renderReviewImagePreviews();
+
+            fetch('/api/reviews/upload-image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+                body: JSON.stringify({ imageData: base64Data })
+            })
+            .then(res => res.json())
+            .then(data => {
+                reviewImageUploadingCount = Math.max(0, reviewImageUploadingCount - 1);
+                if (data && data.success && data.imageUrl) {
+                    if (selectedReviewImages.length < 4) {
+                        selectedReviewImages.push(data.imageUrl);
+                    }
+                } else {
+                    showToast(`⚠️ ${data?.message || 'Không thể tải ảnh lên!'}`);
+                }
+                renderReviewImagePreviews();
+            })
+            .catch(() => {
+                reviewImageUploadingCount = Math.max(0, reviewImageUploadingCount - 1);
+                showToast("⚠️ Lỗi kết nối khi tải ảnh đánh giá.");
+                renderReviewImagePreviews();
+            });
+        };
+        reader.readAsDataURL(file);
+    });
+
+    input.value = '';
+}
+
+function removeReviewImage(index) {
+    if (index >= 0 && index < selectedReviewImages.length) {
+        selectedReviewImages.splice(index, 1);
+        renderReviewImagePreviews();
+    }
+}
+
+function renderReviewImagePreviews() {
+    const container = document.getElementById('reviewImagePreviewList');
+    if (!container) return;
+
+    let html = selectedReviewImages.map((url, idx) => `
+        <div style="position: relative; width: 68px; height: 68px; border-radius: 8px; overflow: hidden; border: 1px solid #cbd5e1;">
+            <img src="${escapeHtml(url)}" alt="Ảnh đính kèm" style="width: 100%; height: 100%; object-fit: cover;">
+            <button type="button" onclick="removeReviewImage(${idx})" title="Xóa ảnh này" style="position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; border: none; background: rgba(15, 23, 42, 0.75); color: white; font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    `).join('');
+
+    for (let i = 0; i < reviewImageUploadingCount; i++) {
+        html += `
+            <div style="width: 68px; height: 68px; border-radius: 8px; border: 1px dashed #0284c7; background: #f0f9ff; display: flex; align-items: center; justify-content: center; color: #0284c7;">
+                <i class="fas fa-spinner fa-spin"></i>
+            </div>
+        `;
+    }
+
+    container.innerHTML = html;
+}
+
+function openReviewImageLightbox(src) {
+    if (!src) return;
+    let overlay = document.getElementById('reviewImageLightboxOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'reviewImageLightboxOverlay';
+        overlay.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(15,23,42,0.85); z-index:999999; justify-content:center; align-items:center; padding:24px; cursor:zoom-out;';
+        overlay.innerHTML = `
+            <button type="button" aria-label="Đóng ảnh" style="position:fixed; top:20px; right:24px; width:40px; height:40px; border-radius:50%; border:none; background:rgba(255,255,255,0.2); color:white; font-size:18px; cursor:pointer;">
+                <i class="fas fa-times"></i>
+            </button>
+            <img id="reviewLightboxImg" src="" alt="Xem ảnh đánh giá" style="max-width:92vw; max-height:88vh; border-radius:12px; box-shadow:0 20px 50px rgba(0,0,0,0.5); object-fit:contain;" onclick="event.stopPropagation()">
+        `;
+        overlay.onclick = function() { overlay.style.display = 'none'; };
+        document.body.appendChild(overlay);
+    }
+    const imgEl = document.getElementById('reviewLightboxImg');
+    if (imgEl) imgEl.src = src;
+    overlay.style.display = 'flex';
 }
 
 function closeReviewModal() {
@@ -3559,6 +3704,17 @@ function submitBookReview(e) {
         return;
     }
 
+    if (reviewImageUploadingCount > 0) {
+        if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = '#fffbeb';
+            alertBox.style.color = '#92400e';
+            alertBox.style.border = '1px solid #fde68a';
+            alertBox.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Ảnh đang được tải lên, vui lòng đợi một lát rồi bấm gửi lại...';
+        }
+        return;
+    }
+
     if (btnSubmit) {
         btnSubmit.disabled = true;
         btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang gửi...';
@@ -3568,6 +3724,9 @@ function submitBookReview(e) {
     formData.append('bookId', bookId);
     formData.append('rating', rating);
     formData.append('content', content);
+    if (selectedReviewImages.length > 0) {
+        formData.append('images', selectedReviewImages.join('|'));
+    }
     if (orderId) formData.append('orderId', orderId);
 
     fetch('/api/reviews', {
@@ -3592,7 +3751,12 @@ function submitBookReview(e) {
                 alertBox.style.border = '1px solid #fecdd3';
                 alertBox.innerHTML = `<i class="fas fa-shield-cat" style="font-size:16px; margin-right:6px;"></i> ${escapeHtml(data.message)}`;
             }
+            if (data.alreadyReviewed) {
+                checkReviewEligibility(bookId);
+            }
         } else {
+            selectedReviewImages = [];
+            renderReviewImagePreviews();
             closeReviewModal();
             showToast(`✅ ${data.message || 'Đánh giá của bạn đã được gửi thành công.'}`);
             loadBookReviews(bookId);
@@ -3624,6 +3788,9 @@ window.selectReviewStar = selectReviewStar;
 window.hoverReviewStar = hoverReviewStar;
 window.resetReviewStars = resetReviewStars;
 window.submitBookReview = submitBookReview;
+window.handleReviewImagesSelected = handleReviewImagesSelected;
+window.removeReviewImage = removeReviewImage;
+window.openReviewImageLightbox = openReviewImageLightbox;
 
 document.addEventListener('DOMContentLoaded', () => {
     initBookReviews();

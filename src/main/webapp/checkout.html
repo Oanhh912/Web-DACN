@@ -309,40 +309,43 @@
                         <!-- BƯỚC 5: TÍNH TIỀN CHI TIẾT (Backend tự tính lại) -->
                         <div class="summary-pricing-table">
                             <div class="price-row">
-                                <span class="price-label">Tổng tiền hàng:</span>
+                                <span class="price-label">Tổng tiền hàng</span>
                                 <span class="price-value" id="priceSubtotal">0 đ</span>
                             </div>
                             <div class="price-row price-row-discount" id="priceProductDiscountRow" style="display: none;">
                                 <span class="price-label">
-                                    Giảm giá sản phẩm <span class="applied-tag-inline" id="tagProductDiscountCode"></span>:
+                                    <span>Giảm giá sản phẩm</span>
+                                    <span class="applied-tag-inline" id="tagProductDiscountCode"></span>
                                 </span>
                                 <span class="price-value" id="priceProductDiscount">-0 đ</span>
                             </div>
                             <div class="price-row">
                                 <span class="price-label">
-                                    Phí vận chuyển gốc:
-                                    <i class="fas fa-circle-question" title="Phí giao hàng tiêu chuẩn 30.000đ. Đơn từ 250.000đ được miễn phí vận chuyển." style="color: #94a3b8; font-size: 12px; margin-left: 4px;"></i>
+                                    <span>Phí vận chuyển gốc</span>
+                                    <i class="fas fa-circle-question" title="Phí giao hàng tiêu chuẩn 30.000đ. Đơn từ 250.000đ được miễn phí vận chuyển." style="color: #94a3b8; font-size: 12px; cursor: help;"></i>
                                 </span>
                                 <span class="price-value" id="priceShipping">30.000 đ</span>
                             </div>
                             <div class="price-row price-row-shipping-discount" id="priceShippingDiscountRow" style="display: none;">
                                 <span class="price-label">
-                                    Giảm phí vận chuyển <span class="applied-tag-inline ship" id="tagShippingDiscountCode"></span>:
+                                    <span>Giảm phí vận chuyển</span>
+                                    <span class="applied-tag-inline ship" id="tagShippingDiscountCode"></span>
                                 </span>
                                 <span class="price-value" id="priceShippingDiscount">-0 đ</span>
                             </div>
                             <div class="price-row price-row-discount" id="priceDiscountRow" style="display: none;">
-                                <span class="price-label">Tổng chiết khấu:</span>
+                                <span class="price-label">Tổng chiết khấu</span>
                                 <span class="price-value" id="priceDiscount">-0 đ</span>
                             </div>
                             <div class="price-divider"></div>
                             <div class="price-row price-row-total">
-                                <span class="price-label-total">TỔNG THANH TOÁN:</span>
+                                <span class="price-label-total">TỔNG THANH TOÁN</span>
                                 <span class="price-value-total" id="priceGrandTotal">0 đ</span>
                             </div>
                             <!-- Banner chúc mừng tiết kiệm -->
                             <div class="savings-congrats-banner" id="savingsCongratsBanner" style="display: none;">
-                                <i class="fas fa-wand-magic-sparkles"></i> Bạn đã tiết kiệm được <strong id="savingsTotalAmount">0 đ</strong> cho đơn hàng này!
+                                <i class="fas fa-wand-magic-sparkles"></i>
+                                <span>Bạn đã tiết kiệm được <strong id="savingsTotalAmount">0 đ</strong> cho đơn hàng này!</span>
                             </div>
                             <div class="price-vat-note">(Đã bao gồm thuế VAT và phí đóng gói sách cẩn thận)</div>
                         </div>

@@ -1,6 +1,8 @@
 package com.bookstore.model;
 
 import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Review {
     private int id;
@@ -12,6 +14,7 @@ public class Review {
     private Integer orderId;
     private int rating; // 1 to 5
     private String content;
+    private List<String> images = new ArrayList<>();
     private String status; // "HIEN_THI" or "DA_CHAN"
     private String blockReason;
     private Timestamp createdAt;
@@ -127,5 +130,43 @@ public class Review {
 
     public void setCreatedAt(Timestamp createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public List<String> getImages() {
+        return images != null ? images : new ArrayList<>();
+    }
+
+    public void setImages(List<String> images) {
+        this.images = images != null ? images : new ArrayList<>();
+    }
+
+    /**
+     * Chuyển đổi danh sách ảnh thành chuỗi JSON/ngăn cách để lưu xuống DB
+     */
+    public String getImagesForDb() {
+        if (images == null || images.isEmpty()) return null;
+        return String.join("|", images);
+    }
+
+    /**
+     * Đọc danh sách ảnh từ cột DB (hỗ trợ cả phân cách bằng |, dấu phẩy hoặc JSON array)
+     */
+    public void setImagesFromDb(String raw) {
+        this.images = new ArrayList<>();
+        if (raw == null || raw.trim().isEmpty()) return;
+        String clean = raw.trim();
+        if (clean.startsWith("[") && clean.endsWith("]")) {
+            clean = clean.substring(1, clean.length() - 1).replace("\"", "");
+            for (String part : clean.split(",")) {
+                String p = part.trim();
+                if (!p.isEmpty()) this.images.add(p);
+            }
+        } else {
+            String delimiter = clean.contains("|") ? "\\|" : ",";
+            for (String part : clean.split(delimiter)) {
+                String p = part.trim();
+                if (!p.isEmpty()) this.images.add(p);
+            }
+        }
     }
 }

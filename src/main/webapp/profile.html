@@ -1,11 +1,11 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hồ Sơ Tài Khoản - Bookora | Tiệm Sách Tri Thức</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/style.css?v=20261018_square">
+    <link rel="stylesheet" href="css/style.css?v=20261202_profile">
     <!-- Bookora Brand Favicon -->
     <!-- Bookora Brand Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261112">
@@ -18,7 +18,7 @@
 
     <!-- 1. HEADER CHÍNH -->
     <header class="main-header">
-        <div class="navbar-container" style="max-width: 1280px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between;">
+        <div class="navbar-container">
             <a href="/home" class="site-logo">
                 <div class="logo-icon">
                     <i class="fas fa-book-bookmark"></i>
@@ -76,16 +76,27 @@
         </nav>
     </header>
 
-    <!-- 2. BREADCRUMB & HERO HEADER -->
+    <!-- 2. BREADCRUMB NAVIGATION (ĐỒNG NHẤT HỆ THỐNG BOOKORA) -->
+    <nav class="breadcrumb-nav" aria-label="Breadcrumb">
+        <div class="breadcrumb-container">
+            <a href="/home"><i class="fas fa-house"></i> Trang chủ</a>
+            <i class="fas fa-chevron-right separator"></i>
+            <span class="current">Hồ sơ tài khoản</span>
+        </div>
+    </nav>
+
+    <!-- 3. TIÊU ĐỀ TRANG HỒ SƠ -->
     <div class="profile-header-banner">
         <div class="profile-header-container">
-            <div class="breadcrumb-nav">
-                <a href="/home"><i class="fas fa-house"></i> Trang chủ</a>
-                <i class="fas fa-chevron-right separator"></i>
-                <span>Hồ sơ tài khoản</span>
+            <div class="profile-header-title-row">
+                <div class="profile-header-icon">
+                    <i class="fas fa-user-gear"></i>
+                </div>
+                <div>
+                    <h1 class="profile-header-title">Quản Lý Tài Khoản Cá Nhân</h1>
+                    <p class="profile-header-sub">Xem, cập nhật thông tin cá nhân và thiết lập bảo mật mật khẩu của bạn</p>
+                </div>
             </div>
-            <h1 class="profile-header-title">Quản Lý Tài Khoản Cá Nhân</h1>
-            <p class="profile-header-sub">Xem, cập nhật thông tin cá nhân và thiết lập bảo mật mật khẩu của bạn</p>
         </div>
     </div>
 
@@ -212,12 +223,12 @@
                                         <input type="text" id="avatar" name="avatar" class="form-input" value="${user.avatar}" placeholder="https://... hoặc chọn tải từ máy tính" oninput="previewAvatar(this.value)">
                                     </div>
                                     <input type="file" id="avatarFileInput" accept="image/*" style="display:none;" onchange="uploadAvatarFromPc(this)">
-                                    <button type="button" class="btn-primary" style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); border: none; white-space: nowrap; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; color: white; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(79,70,229,0.25);" onclick="document.getElementById('avatarFileInput').click()">
+                                    <button type="button" class="btn-primary" style="background: linear-gradient(135deg, #f97316 0%, #e05828 100%); border: none; white-space: nowrap; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; color: white; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(224,88,40,0.22); width: auto;" onclick="document.getElementById('avatarFileInput').click()">
                                         <i class="fas fa-file-arrow-up"></i>
                                         <span>Tải từ máy tính</span>
                                     </button>
                                 </div>
-                                <div id="uploadStatusText" style="font-size: 13px; color: #4f46e5; margin-bottom: 8px; display: none;"></div>
+                                <div id="uploadStatusText" style="font-size: 13px; color: #e05828; margin-bottom: 8px; display: none;"></div>
                                 
                                 <!-- Gợi ý chọn nhanh các avatar mẫu -->
                                 <div class="avatar-presets-wrap">
@@ -249,7 +260,7 @@
                     <div class="profile-card">
                         <div class="profile-card-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                             <div style="display: flex; align-items: center; gap: 14px;">
-                                <div class="profile-card-header-icon" style="background: #ede9fe; color: #7c3aed;">
+                                <div class="profile-card-header-icon" style="background: #fff7ed; color: #e05828; border: 1px solid #ffedd5;">
                                     <i class="fas fa-box-open"></i>
                                 </div>
                                 <div>
@@ -406,7 +417,7 @@
             const statusText = document.getElementById('uploadStatusText');
             if (statusText) {
                 statusText.style.display = 'block';
-                statusText.style.color = '#6366f1';
+                statusText.style.color = '#e05828';
                 statusText.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang tải lên ảnh đại diện...';
             }
 
@@ -570,8 +581,8 @@
             allOrdersList.forEach(o => {
                 const st = normalizeStatus(o.orderStatus);
                 if (st === 'CHO_XAC_NHAN') cntPending++;
-                else if (st === 'DANG_XU_LY') cntProcessing++;
-                else if (st === 'DANG_GIAO') cntShipping++;
+                else if (st === 'DANG_XU_LY' || st === 'DANG_CHUAN_BI') cntProcessing++;
+                else if (st === 'DA_BAN_GIAO' || st === 'DANG_GIAO') cntShipping++;
                 else if (st === 'HOAN_THANH' || st === 'DA_GIAO') cntDelivered++;
                 else if (st === 'DA_HUY') cntCancelled++;
             });
@@ -603,8 +614,14 @@
 
             let filtered = allOrdersList.filter(o => {
                 const st = normalizeStatus(o.orderStatus);
-                if (currentStatusFilter !== 'ALL' && st !== currentStatusFilter) {
-                    return false;
+                if (currentStatusFilter !== 'ALL') {
+                    if (currentStatusFilter === 'DANG_XU_LY') {
+                        if (st !== 'DANG_XU_LY' && st !== 'DANG_CHUAN_BI') return false;
+                    } else if (currentStatusFilter === 'DANG_GIAO') {
+                        if (st !== 'DANG_GIAO' && st !== 'DA_BAN_GIAO') return false;
+                    } else if (st !== currentStatusFilter) {
+                        return false;
+                    }
                 }
                 if (searchKeyword) {
                     const matchCode = (o.orderCode || '').toLowerCase().includes(searchKeyword);
@@ -626,9 +643,14 @@
             let html = '';
             filtered.forEach(o => {
                 const st = normalizeStatus(o.orderStatus);
+                const reqStatus = (o.cancelRequestStatus || 'NONE').toUpperCase();
                 let statusBadgeHtml = '';
-                if (st === 'DANG_GIAO') {
+                if (st === 'DA_BAN_GIAO') {
+                    statusBadgeHtml = `<span class="order-card-status-badge status-badge-shipping"><i class="fas fa-dolly"></i> ĐÃ BÀN GIAO VẬN CHUYỂN</span>`;
+                } else if (st === 'DANG_GIAO') {
                     statusBadgeHtml = `<span class="order-card-status-badge status-badge-shipping"><i class="fas fa-truck-fast"></i> ĐANG GIAO HÀNG</span>`;
+                } else if (st === 'DANG_CHUAN_BI') {
+                    statusBadgeHtml = `<span class="order-card-status-badge" style="background:#fef3c7; color:#b45309; padding:4px 10px; border-radius:20px; font-weight:700; font-size:11px;"><i class="fas fa-box-open"></i> ĐANG CHUẨN BỊ HÀNG</span>`;
                 } else if (st === 'DANG_XU_LY') {
                     statusBadgeHtml = `<span class="order-card-status-badge" style="background:#e0f2fe; color:#0369a1; padding:4px 10px; border-radius:20px; font-weight:700; font-size:11px;"><i class="fas fa-boxes-packing"></i> ĐANG XỬ LÝ</span>`;
                 } else if (st === 'CHO_XAC_NHAN') {
@@ -649,11 +671,13 @@
                         totalItemsCount += (item.quantity || 1);
                         const imgSrc = item.bookImage ? item.bookImage : 'images/default-book.jpg';
                         const formattedPrice = new Intl.NumberFormat('vi-VN').format(item.price || 0) + ' đ';
-                        const reviewBtnHtml = (st === 'HOAN_THANH' || st === 'DA_GIAO') ? `
-                            <button type="button" class="btn-review-item" onclick="openReviewModalForItem(${item.bookId}, '${escHtml(item.bookTitle)}', '${escHtml(o.orderCode)}')" style="margin-top: 6px; background: #0284c7; color: white; border: none; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                        const reviewBtnHtml = (st === 'HOAN_THANH' || st === 'DA_GIAO')
+                            ? (item.hasReviewed
+                                ? `<span style="margin-top: 6px; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><i class="fas fa-circle-check"></i> Đã đánh giá</span>`
+                                : `<button type="button" class="btn-review-item" onclick="openReviewModalForItem(${item.bookId}, '${escHtml(item.bookTitle)}', '${escHtml(o.orderCode)}')" style="margin-top: 6px; background: #0284c7; color: white; border: none; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
                                 <i class="fas fa-star" style="color: #f59e0b;"></i> Đánh giá
-                            </button>
-                        ` : '';
+                            </button>`)
+                            : '';
                         itemsHtml += `
                             <div class="order-item-row">
                                 <img src="${escHtml(imgSrc)}" alt="${escHtml(item.bookTitle)}" class="order-item-img" onerror="this.src='images/default-book.jpg'">
@@ -684,36 +708,77 @@
                         </div>`;
                 }
 
-                // Banner lý do hủy nếu đơn đã hủy
+                // Banner trạng thái yêu cầu hủy / hoàn tiền / lý do từ chối từ Admin
                 let cancelReasonBanner = '';
-                if (st === 'DA_HUY' && o.cancelReason) {
+                if (st === 'DA_HUY') {
+                    const refundHtml = (o.refundStatus === 'REFUNDED')
+                        ? `<div style="margin-top:6px; display:inline-flex; align-items:center; gap:6px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600;"><i class="fas fa-rotate-left"></i> Đã hoàn tiền thanh toán trực tuyến: ${escHtml(o.formattedRefundAmount || o.formattedTotal)}</div>`
+                        : '';
+                    const adminNoteHtml = (o.cancelAdminNote && o.cancelAdminNote !== o.cancelReason)
+                        ? `<div style="margin-top:4px; font-size:12.5px; color:#7f1d1d;"><strong>Phản hồi Admin:</strong> ${escHtml(o.cancelAdminNote)}</div>`
+                        : '';
                     cancelReasonBanner = `
-                        <div style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin: 12px 16px 0 16px; display: flex; align-items: center; gap: 8px;">
-                            <i class="fas fa-circle-exclamation" style="font-size: 16px;"></i>
-                            <span><strong>Lý do hủy:</strong> ${escHtml(o.cancelReason)}</span>
+                        <div style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 11px 14px; border-radius: 8px; font-size: 13px; margin: 12px 16px 0 16px; display: flex; align-items: flex-start; gap: 10px;">
+                            <i class="fas fa-circle-exclamation" style="font-size: 16px; margin-top: 2px;"></i>
+                            <div>
+                                <div><strong>Lý do hủy:</strong> ${escHtml(o.cancelReason || 'Đơn hàng đã bị hủy')}</div>
+                                ${adminNoteHtml}
+                                ${refundHtml}
+                            </div>
+                        </div>`;
+                } else if (reqStatus === 'PENDING') {
+                    cancelReasonBanner = `
+                        <div style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 11px 14px; border-radius: 8px; font-size: 13px; margin: 12px 16px 0 16px; display: flex; align-items: flex-start; gap: 10px;">
+                            <i class="fas fa-hourglass-half" style="font-size: 16px; margin-top: 2px;"></i>
+                            <div>
+                                <div><strong>Yêu cầu hủy đơn đang chờ Admin xử lý</strong></div>
+                                <div style="margin-top:3px; font-size:12.5px;">Lý do bạn gửi: <em>${escHtml(o.cancelReason || '')}</em></div>
+                            </div>
+                        </div>`;
+                } else if (reqStatus === 'REJECTED') {
+                    cancelReasonBanner = `
+                        <div style="background: #fff1f2; border: 1px solid #fecdd3; color: #be123c; padding: 11px 14px; border-radius: 8px; font-size: 13px; margin: 12px 16px 0 16px; display: flex; align-items: flex-start; gap: 10px;">
+                            <i class="fas fa-circle-xmark" style="font-size: 16px; margin-top: 2px;"></i>
+                            <div>
+                                <div><strong>Yêu cầu hủy đơn hàng đã bị từ chối</strong> (Đơn giữ nguyên trạng thái: ${escHtml(o.orderStatusText || st)})</div>
+                                <div style="margin-top:3px; font-size:12.5px;">Lý do từ Admin: <strong>${escHtml(o.cancelAdminNote || 'Không đủ điều kiện hủy theo chính sách vận chuyển.')}</strong></div>
+                            </div>
                         </div>`;
                 }
 
-                // Actions
+                // Actions & Frontend Rule Guidance (Quy tắc 1-6)
+                const canReqCancel = (typeof validateCustomerCancelEligibility === 'function')
+                    ? validateCustomerCancelEligibility(o).allowed
+                    : (reqStatus !== 'PENDING' && !o.handedOverCarrier && (st === 'CHO_XAC_NHAN' || st === 'DANG_XU_LY' || st === 'DANG_CHUAN_BI'));
+
                 let actionBtnsHtml = '';
-                if (st === 'DANG_GIAO') {
+                if (reqStatus === 'PENDING') {
                     actionBtnsHtml = `
                         <a href="order-success?code=${encodeURIComponent(o.orderCode)}" class="btn-order-outline" target="_blank">Xem chi tiết</a>
-                        <span style="font-size: 12px; color: #0284c7; font-weight: 600; padding: 6px 12px; background: #e0f2fe; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-truck-fast"></i> Đang giao đến bạn
-                        </span>`;
-                } else if (st === 'CHO_XAC_NHAN') {
+                        <button type="button" onclick="cancelOrderModal('${escHtml(o.orderCode)}')" style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d; padding:7px 14px; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;" title="Yêu cầu trước đang chờ Admin duyệt">
+                            <i class="fas fa-hourglass-half"></i> Đang chờ duyệt hủy
+                        </button>`;
+                } else if (canReqCancel) {
                     actionBtnsHtml = `
                         <a href="order-success?code=${encodeURIComponent(o.orderCode)}" class="btn-order-outline" target="_blank">Xem chi tiết</a>
                         <button type="button" class="btn-order-danger" onclick="cancelOrderModal('${escHtml(o.orderCode)}')">Yêu cầu hủy đơn hàng</button>`;
-                } else if (st === 'DANG_XU_LY') {
+                } else if (st === 'DA_BAN_GIAO' || st === 'DANG_GIAO' || (st === 'DANG_CHUAN_BI' && o.handedOverCarrier)) {
                     actionBtnsHtml = `
                         <a href="order-success?code=${encodeURIComponent(o.orderCode)}" class="btn-order-outline" target="_blank">Xem chi tiết</a>
-                        <span style="font-size: 12px; color: #64748b; font-style: italic;"><i class="fas fa-box"></i> Đang chuẩn bị đóng gói</span>`;
+                        <a href="/contact" class="btn-order-outline" style="color:#0369a1; border-color:#bae6fd; background:#f0f9ff;" title="Đã bàn giao vận chuyển / đang giao, không thể hủy trực tiếp">
+                            <i class="fas fa-headset"></i> Liên hệ hỗ trợ (không thể hủy trực tiếp)
+                        </a>`;
                 } else if (st === 'HOAN_THANH' || st === 'DA_GIAO') {
+                    const allItemsReviewed = o.items && o.items.length > 0 && o.items.every(it => it.hasReviewed);
+                    const orderReviewActionHtml = allItemsReviewed
+                        ? `<span style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;"><i class="fas fa-check-double"></i> Đã đánh giá</span>`
+                        : `<button type="button" class="btn-order-primary" onclick="openReviewModal('${escHtml(o.orderCode)}')">Đánh giá</button>`;
                     actionBtnsHtml = `
                         <button type="button" class="btn-order-outline" onclick="buyAgainOrder('${escHtml(o.orderCode)}')">Mua lại</button>
-                        <button type="button" class="btn-order-primary" onclick="openReviewModal('${escHtml(o.orderCode)}')">Đánh giá</button>
+                        <button type="button" class="btn-order-outline" onclick="showReturnRefundGuide('${escHtml(o.orderCode)}')" style="color:#b45309; border-color:#fde68a; background:#fffbeb;">
+                            <i class="fas fa-rotate-left"></i> Trả hàng / Hoàn tiền
+                        </button>
+                        ${orderReviewActionHtml}
                         <a href="order-success?code=${encodeURIComponent(o.orderCode)}" class="btn-order-outline" target="_blank">Xem chi tiết</a>`;
                 } else if (st === 'DA_HUY') {
                     actionBtnsHtml = `
@@ -762,33 +827,24 @@
             alert('📞 Hotline Hỗ Trợ Đơn Hàng Bookora: 1900 6868\nEmail: support@bookora.vn\nGiờ làm việc: 8:00 - 21:00 hàng ngày.');
         }
 
-        // Hủy đơn hàng gọi trực tiếp API Backend và hiển thị đúng thông báo theo nghiệp vụ
-        async function cancelOrderModal(code) {
-            const reason = prompt(`Nhập lý do bạn muốn yêu cầu hủy đơn hàng #${code}:`, "Đổi ý, không có nhu cầu mua nữa");
-            if (reason === null) return; // Người dùng ấn Hủy trên hộp thoại
+        function showReturnRefundGuide(orderCode) {
+            alert(`Đơn hàng #${orderCode} đã giao thành công nên không thể hủy.\n\nNếu sản phẩm gặp lỗi in ấn hoặc hư hỏng, quý khách vui lòng liên hệ hỗ trợ Bookora (Hotline: 1900 6868 hoặc trang Liên hệ /contact) để được hướng dẫn Trả hàng / Hoàn tiền trong vòng 30 ngày.`);
+        }
 
-            try {
-                const res = await fetch('/api/orders/cancel', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        orderCode: code,
-                        reason: reason.trim() || 'Khách hàng yêu cầu hủy đơn hàng'
-                    })
-                });
-
-                const data = await res.json();
-                if (data.success) {
-                    alert(data.message || 'Đơn hàng đã được hủy thành công.');
-                    ordersLoaded = false;
-                    await loadMyOrders(true);
-                } else {
-                    alert(data.message || 'Không thể hủy đơn hàng ở trạng thái hiện tại.');
+        // Hủy đơn hàng: kiểm tra điều kiện frontend trước khi mở pop-up chọn lý do
+        function cancelOrderModal(code) {
+            const ord = allOrdersList.find(o => o.orderCode === code) || code;
+            if (typeof validateCustomerCancelEligibility === 'function' && typeof ord === 'object') {
+                const elig = validateCustomerCancelEligibility(ord);
+                if (!elig.allowed) {
+                    alert(elig.message);
+                    return;
                 }
-            } catch (err) {
-                console.error(err);
-                alert('Không thể kết nối đến máy chủ.');
             }
+            openCustomerCancelOrderModal(ord, async () => {
+                ordersLoaded = false;
+                await loadMyOrders(true);
+            });
         }
 
         async function buyAgainOrder(code) {
@@ -953,9 +1009,24 @@
                 </div>
 
                 <!-- Ô nhập nội dung -->
-                <div style="margin-bottom: 20px;">
+                <div style="margin-bottom: 16px;">
                     <label for="profReviewContentInput" style="display: block; font-size: 14px; font-weight: 600; color: #334155; margin-bottom: 6px;">Nội dung đánh giá <span style="color: #ef4444;">*</span></label>
                     <textarea id="profReviewContentInput" rows="4" placeholder="Hãy chia sẻ cảm nhận của bạn về cuốn sách này (chất lượng nội dung, hình thức in ấn, thái độ đóng gói...)" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 14px; outline: none; resize: vertical;" required></textarea>
+                </div>
+
+                <!-- Đính kèm ảnh sản phẩm (Tùy chọn) -->
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-size: 13.5px; font-weight: 600; color: #334155; margin-bottom: 8px;">
+                        <i class="fas fa-images" style="color: #0284c7; margin-right: 4px;"></i> Thêm hình ảnh sản phẩm (tùy chọn)
+                    </label>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <input type="file" id="profReviewImageInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="display: none;" onchange="handleProfReviewImagesSelected(this)">
+                        <button type="button" onclick="document.getElementById('profReviewImageInput').click()" style="padding: 8px 14px; border: 1px dashed #0284c7; background: #f0f9ff; color: #0284c7; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                            <i class="fas fa-camera"></i> Chọn ảnh từ máy
+                        </button>
+                        <span style="font-size: 12px; color: #64748b;">Tối đa 4 ảnh (JPG, PNG, WEBP ≤ 5MB)</span>
+                    </div>
+                    <div id="profReviewImagePreviewList" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;"></div>
                 </div>
 
                 <!-- Nút gửi -->
@@ -969,9 +1040,88 @@
         </div>
     </div>
 
+    <script src="/js/customer-cancel-modal.js?v=20261202_cancelrules"></script>
     <script>
         let currentProfOrderCode = null;
         let currentProfBookId = null;
+        let profSelectedReviewImages = [];
+        let profReviewUploadingCount = 0;
+
+        function resetProfReviewImages() {
+            profSelectedReviewImages = [];
+            profReviewUploadingCount = 0;
+            const inp = document.getElementById('profReviewImageInput');
+            if (inp) inp.value = '';
+            renderProfReviewImagePreviews();
+        }
+
+        function handleProfReviewImagesSelected(input) {
+            if (!input || !input.files || input.files.length === 0) return;
+            const files = Array.from(input.files);
+            const remainingSlots = 4 - profSelectedReviewImages.length;
+            if (remainingSlots <= 0) {
+                alert('⚠️ Bạn chỉ được đính kèm tối đa 4 hình ảnh cho mỗi đánh giá.');
+                input.value = '';
+                return;
+            }
+            const toProcess = files.slice(0, remainingSlots);
+            toProcess.forEach(file => {
+                if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+                    alert(`⚠️ Ảnh "${file.name}" không hợp lệ hoặc vượt quá 5MB.`);
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    profReviewUploadingCount++;
+                    renderProfReviewImagePreviews();
+                    fetch('/api/reviews/upload-image', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+                        body: JSON.stringify({ imageData: ev.target.result })
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        profReviewUploadingCount = Math.max(0, profReviewUploadingCount - 1);
+                        if (data && data.success && data.imageUrl && profSelectedReviewImages.length < 4) {
+                            profSelectedReviewImages.push(data.imageUrl);
+                        } else if (!data?.success) {
+                            alert(data?.message || 'Không thể tải ảnh lên!');
+                        }
+                        renderProfReviewImagePreviews();
+                    })
+                    .catch(() => {
+                        profReviewUploadingCount = Math.max(0, profReviewUploadingCount - 1);
+                        renderProfReviewImagePreviews();
+                    });
+                };
+                reader.readAsDataURL(file);
+            });
+            input.value = '';
+        }
+
+        function removeProfReviewImage(idx) {
+            if (idx >= 0 && idx < profSelectedReviewImages.length) {
+                profSelectedReviewImages.splice(idx, 1);
+                renderProfReviewImagePreviews();
+            }
+        }
+
+        function renderProfReviewImagePreviews() {
+            const container = document.getElementById('profReviewImagePreviewList');
+            if (!container) return;
+            let html = profSelectedReviewImages.map((url, idx) => `
+                <div style="position: relative; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; border: 1px solid #cbd5e1;">
+                    <img src="${escHtml(url)}" alt="Ảnh đính kèm" style="width: 100%; height: 100%; object-fit: cover;">
+                    <button type="button" onclick="removeProfReviewImage(${idx})" style="position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; border: none; background: rgba(15, 23, 42, 0.75); color: white; font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            `).join('');
+            for (let i = 0; i < profReviewUploadingCount; i++) {
+                html += `<div style="width: 64px; height: 64px; border-radius: 8px; border: 1px dashed #0284c7; background: #f0f9ff; display: flex; align-items: center; justify-content: center; color: #0284c7;"><i class="fas fa-spinner fa-spin"></i></div>`;
+            }
+            container.innerHTML = html;
+        }
 
         function openReviewModalForItem(bookId, bookTitle, orderCode) {
             currentProfOrderCode = orderCode;
@@ -993,6 +1143,7 @@
             selectProfReviewStar(5);
             const contentInput = document.getElementById('profReviewContentInput');
             if (contentInput) contentInput.value = '';
+            resetProfReviewImages();
 
             if (modal) modal.style.display = 'flex';
         }
@@ -1013,13 +1164,16 @@
             if (select) {
                 select.innerHTML = '';
                 if (ord.items && ord.items.length > 0) {
-                    ord.items.forEach(item => {
+                    const unreviewed = ord.items.filter(it => !it.hasReviewed);
+                    const itemsToShow = unreviewed.length > 0 ? unreviewed : ord.items;
+                    itemsToShow.forEach(item => {
                         const opt = document.createElement('option');
                         opt.value = item.bookId;
-                        opt.textContent = item.bookTitle || `Sách #${item.bookId}`;
+                        opt.textContent = (item.bookTitle || `Sách #${item.bookId}`) + (item.hasReviewed ? ' (Đã đánh giá)' : '');
+                        if (item.hasReviewed) opt.disabled = true;
                         select.appendChild(opt);
                     });
-                    currentProfBookId = ord.items[0].bookId;
+                    currentProfBookId = itemsToShow[0].bookId;
                 } else {
                     const opt = document.createElement('option');
                     opt.value = 1;
@@ -1032,6 +1186,7 @@
             selectProfReviewStar(5);
             const contentInput = document.getElementById('profReviewContentInput');
             if (contentInput) contentInput.value = '';
+            resetProfReviewImages();
 
             if (modal) modal.style.display = 'flex';
         }
@@ -1113,6 +1268,17 @@
                 return;
             }
 
+            if (profReviewUploadingCount > 0) {
+                if (alertBox) {
+                    alertBox.style.display = 'block';
+                    alertBox.style.background = '#fffbeb';
+                    alertBox.style.color = '#92400e';
+                    alertBox.style.border = '1px solid #fde68a';
+                    alertBox.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Ảnh đang được tải lên, vui lòng đợi một lát!';
+                }
+                return;
+            }
+
             if (btnSubmit) {
                 btnSubmit.disabled = true;
                 btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang gửi...';
@@ -1122,6 +1288,9 @@
             formData.append('bookId', bookId);
             formData.append('rating', rating);
             formData.append('content', content);
+            if (profSelectedReviewImages.length > 0) {
+                formData.append('images', profSelectedReviewImages.join('|'));
+            }
 
             fetch('/api/reviews', {
                 method: 'POST',
@@ -1146,9 +1315,16 @@
                         alertBox.style.border = '1px solid #fecdd3';
                         alertBox.innerHTML = `<i class="fas fa-shield-cat" style="font-size:16px; margin-right:6px;"></i> ${data.message}`;
                     }
+                    if (data.alreadyReviewed && typeof loadMyOrders === 'function') {
+                        loadMyOrders();
+                    }
                 } else {
+                    resetProfReviewImages();
                     closeProfileReviewModal();
                     alert(`✅ ${data.message || 'Đánh giá của bạn đã được gửi thành công.'}`);
+                    if (typeof loadMyOrders === 'function') {
+                        loadMyOrders();
+                    }
                 }
             })
             .catch(err => {

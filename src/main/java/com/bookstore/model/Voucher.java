@@ -13,6 +13,7 @@ public class Voucher {
     private String discountType; // "PERCENT" hoặc "FIXED"
     private double discountValue;
     private double minOrderAmount;
+    private double maxOrderAmount; // 0 = Không giới hạn đơn tối đa
     private double maxDiscountAmount;
     private String startDate; // yyyy-MM-dd
     private String endDate;   // yyyy-MM-dd
@@ -25,6 +26,13 @@ public class Voucher {
     public Voucher(int id, String code, String title, String description, String discountType,
                    double discountValue, double minOrderAmount, double maxDiscountAmount,
                    String startDate, String endDate, boolean isActive, int usageLimit, int usedCount) {
+        this(id, code, title, description, discountType, discountValue, minOrderAmount, 0, maxDiscountAmount,
+             startDate, endDate, isActive, usageLimit, usedCount);
+    }
+
+    public Voucher(int id, String code, String title, String description, String discountType,
+                   double discountValue, double minOrderAmount, double maxOrderAmount, double maxDiscountAmount,
+                   String startDate, String endDate, boolean isActive, int usageLimit, int usedCount) {
         this.id = id;
         this.code = code;
         this.title = title;
@@ -32,6 +40,7 @@ public class Voucher {
         this.discountType = discountType;
         this.discountValue = discountValue;
         this.minOrderAmount = minOrderAmount;
+        this.maxOrderAmount = maxOrderAmount;
         this.maxDiscountAmount = maxDiscountAmount;
         this.startDate = startDate;
         this.endDate = endDate;
@@ -60,6 +69,9 @@ public class Voucher {
 
     public double getMinOrderAmount() { return minOrderAmount; }
     public void setMinOrderAmount(double minOrderAmount) { this.minOrderAmount = minOrderAmount; }
+
+    public double getMaxOrderAmount() { return maxOrderAmount; }
+    public void setMaxOrderAmount(double maxOrderAmount) { this.maxOrderAmount = maxOrderAmount; }
 
     public double getMaxDiscountAmount() { return maxDiscountAmount; }
     public void setMaxDiscountAmount(double maxDiscountAmount) { this.maxDiscountAmount = maxDiscountAmount; }
@@ -179,8 +191,14 @@ public class Voucher {
             return "Mã giảm giá đã hết số lượt sử dụng. Vui lòng kiểm tra lại mã giảm giá!";
         }
 
-        if (subtotal < minOrderAmount) {
-            return "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã. Vui lòng kiểm tra lại mã giảm giá!";
+        if (minOrderAmount > 0 && subtotal < minOrderAmount) {
+            String minStr = String.format(java.util.Locale.US, "%,.0fđ", minOrderAmount).replace(',', '.');
+            return "Đơn hàng chưa đạt giá trị tối thiểu (" + minStr + ") để áp dụng mã. Vui lòng kiểm tra lại mã giảm giá!";
+        }
+
+        if (maxOrderAmount > 0 && subtotal > maxOrderAmount) {
+            String maxStr = String.format(java.util.Locale.US, "%,.0fđ", maxOrderAmount).replace(',', '.');
+            return "Đơn hàng vượt quá giá trị tối đa cho phép (" + maxStr + ") để áp dụng mã. Vui lòng kiểm tra lại mã giảm giá!";
         }
 
         return null; // Hợp lệ

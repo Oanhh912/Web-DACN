@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -532,7 +532,7 @@
                                     <th>Tên chương trình</th>
                                     <th>Loại</th>
                                     <th>Giá trị giảm</th>
-                                    <th>Đơn tối thiểu</th>
+                                    <th>Giá trị đơn áp dụng</th>
                                     <th>Đã dùng</th>
                                     <th>Ngày bắt đầu</th>
                                     <th>Ngày kết thúc</th>
@@ -610,7 +610,14 @@
 
                         <div class="form-group">
                             <label>Đơn hàng tối thiểu (VNĐ)</label>
-                            <input type="number" id="minOrderAmount" class="form-control" placeholder="VD: 200000 (0 = không áp dụng)" min="0">
+                            <input type="number" id="minOrderAmount" class="form-control" placeholder="VD: 200000 (0 = không yêu cầu)" min="0">
+                            <span class="form-hint">Để 0 nếu không yêu cầu giá trị đơn tối thiểu.</span>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Đơn hàng tối đa cho phép (VNĐ)</label>
+                            <input type="number" id="maxOrderAmount" class="form-control" placeholder="VD: 500000 (0 = không giới hạn)" min="0">
+                            <span class="form-hint">Để 0 nếu cho phép áp dụng với mọi giá trị tối đa.</span>
                         </div>
 
                         <div class="form-group">
@@ -789,7 +796,14 @@
                         ? `<span class="type-badge percent">% ${v.discountValue}%</span> ${v.maxDiscountAmount > 0 ? '<br><small style="color:#64748b;">Tối đa ' + formatCurrency(v.maxDiscountAmount) + '</small>' : ''}`
                         : `<span class="type-badge fixed">Tiền</span> ${formatCurrency(v.discountValue)}`;
 
-                    const minOrderText = v.minOrderAmount > 0 ? formatCurrency(v.minOrderAmount) : '<span style="color:#94a3b8;">Không yêu cầu</span>';
+                    let orderRangeText = '<span style="color:#059669;">Mọi giá trị đơn hàng</span>';
+                    if (v.minOrderAmount > 0 && v.maxOrderAmount > 0) {
+                        orderRangeText = `${formatCurrency(v.minOrderAmount)} - ${formatCurrency(v.maxOrderAmount)}`;
+                    } else if (v.minOrderAmount > 0) {
+                        orderRangeText = `Từ ${formatCurrency(v.minOrderAmount)}`;
+                    } else if (v.maxOrderAmount > 0) {
+                        orderRangeText = `Tối đa ${formatCurrency(v.maxOrderAmount)}`;
+                    }
 
                     const usageText = v.usageLimit > 0
                         ? `${v.usedCount} / ${v.usageLimit}`
@@ -811,7 +825,7 @@
                             </td>
                             <td><span class="type-badge ${v.discountType.toLowerCase()}">${v.discountType === 'PERCENT' ? 'Phần trăm' : 'Tiền mặt'}</span></td>
                             <td>${discountText}</td>
-                            <td style="font-weight: 600;">${minOrderText}</td>
+                            <td style="font-weight: 600;">${orderRangeText}</td>
                             <td style="text-align: center; font-weight: 600;">${usageText}</td>
                             <td>${v.startDate || '-'}</td>
                             <td>${v.endDate || '-'}</td>
@@ -892,6 +906,7 @@
             document.getElementById('discountValue').value = v.discountValue;
             document.getElementById('maxDiscountAmount').value = v.maxDiscountAmount;
             document.getElementById('minOrderAmount').value = v.minOrderAmount;
+            document.getElementById('maxOrderAmount').value = v.maxOrderAmount || 0;
             document.getElementById('usageLimit').value = v.usageLimit;
             document.getElementById('startDate').value = v.startDate || '';
             document.getElementById('endDate').value = v.endDate || '';
@@ -918,6 +933,7 @@
             const discountValue = parseFloat(document.getElementById('discountValue').value) || 0;
             const maxDiscountAmount = parseFloat(document.getElementById('maxDiscountAmount').value) || 0;
             const minOrderAmount = parseFloat(document.getElementById('minOrderAmount').value) || 0;
+            const maxOrderAmount = parseFloat(document.getElementById('maxOrderAmount').value) || 0;
             const usageLimit = parseInt(document.getElementById('usageLimit').value) || 0;
             const startDate = document.getElementById('startDate').value;
             const endDate = document.getElementById('endDate').value;
@@ -944,6 +960,11 @@
                 errBox.style.display = 'block';
                 return;
             }
+            if (maxOrderAmount > 0 && minOrderAmount > maxOrderAmount) {
+                errBox.textContent = 'Đơn hàng tối đa cho phép không được nhỏ hơn đơn hàng tối thiểu!';
+                errBox.style.display = 'block';
+                return;
+            }
             if (startDate > endDate) {
                 errBox.textContent = 'Ngày bắt đầu không được lớn hơn ngày kết thúc!';
                 errBox.style.display = 'block';
@@ -952,7 +973,7 @@
 
             const payload = {
                 id, code, title, description, discountType, discountValue,
-                maxDiscountAmount, minOrderAmount, usageLimit, startDate, endDate, isActive
+                maxDiscountAmount, minOrderAmount, maxOrderAmount, usageLimit, startDate, endDate, isActive
             };
 
             const url = id > 0 ? '/api/admin/promotions/edit' : '/api/admin/promotions/add';
@@ -1107,8 +1128,14 @@
                             <div class="val">${v.maxDiscountAmount > 0 ? formatCurrency(v.maxDiscountAmount) : 'Không giới hạn'}</div>
                         </div>
                         <div class="detail-card-item">
-                            <label>Đơn tối thiểu</label>
-                            <div class="val">${v.minOrderAmount > 0 ? formatCurrency(v.minOrderAmount) : 'Không yêu cầu'}</div>
+                            <label>Giá trị đơn áp dụng</label>
+                            <div class="val">${
+                                (v.minOrderAmount > 0 && v.maxOrderAmount > 0)
+                                    ? `${formatCurrency(v.minOrderAmount)} - ${formatCurrency(v.maxOrderAmount)}`
+                                    : (v.minOrderAmount > 0
+                                        ? `Từ ${formatCurrency(v.minOrderAmount)}`
+                                        : (v.maxOrderAmount > 0 ? `Tối đa ${formatCurrency(v.maxOrderAmount)}` : 'Mọi giá trị đơn hàng'))
+                            }</div>
                         </div>
                         <div class="detail-card-item">
                             <label>Lượt sử dụng</label>

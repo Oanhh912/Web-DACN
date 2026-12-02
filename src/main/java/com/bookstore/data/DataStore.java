@@ -63,12 +63,52 @@ public class DataStore {
         ensureChatbotConversationTables();
         ensureCartTableSchema();
         ensureWishlistTableSchema();
+        ensureOrderCancelTableSchema();
         repairVoucherEncoding();
+    }
+
+    public static void ensureOrderCancelTableSchema() {
+        String[] alterSqls = {
+            "ALTER TABLE don_hang ADD COLUMN handed_over_carrier TINYINT(1) DEFAULT 0 AFTER order_status",
+            "ALTER TABLE don_hang ADD COLUMN cancel_request_status VARCHAR(30) DEFAULT 'NONE' AFTER cancel_reason",
+            "ALTER TABLE don_hang ADD COLUMN cancel_admin_note VARCHAR(500) DEFAULT NULL AFTER cancel_request_status",
+            "ALTER TABLE don_hang ADD COLUMN refund_status VARCHAR(30) DEFAULT 'NONE' AFTER cancel_admin_note",
+            "ALTER TABLE don_hang ADD COLUMN refund_amount DOUBLE DEFAULT 0 AFTER refund_status",
+            "ALTER TABLE don_hang ADD COLUMN refund_at TIMESTAMP NULL AFTER refund_amount"
+        };
+        String sqlCreateRequests = "CREATE TABLE IF NOT EXISTS yeu_cau_huy_don ("
+                + "id INT AUTO_INCREMENT PRIMARY KEY, "
+                + "order_id INT NOT NULL, "
+                + "order_code VARCHAR(50) NOT NULL, "
+                + "username VARCHAR(50) NOT NULL, "
+                + "order_status_at_request VARCHAR(50) NOT NULL, "
+                + "reason VARCHAR(500) NOT NULL, "
+                + "status VARCHAR(30) NOT NULL DEFAULT 'PENDING', "
+                + "admin_note VARCHAR(500) DEFAULT NULL, "
+                + "processed_by VARCHAR(50) DEFAULT NULL, "
+                + "refund_status VARCHAR(30) DEFAULT 'NONE', "
+                + "refund_amount DOUBLE DEFAULT 0, "
+                + "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+                + "processed_at TIMESTAMP NULL, "
+                + "INDEX idx_ych_order_code (order_code), "
+                + "INDEX idx_ych_status (status)"
+                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+        try (Connection conn = DBContext.getConnection();
+             Statement stmt = conn.createStatement()) {
+            for (String sql : alterSqls) {
+                try { stmt.executeUpdate(sql); } catch (SQLException ignored) {}
+            }
+            stmt.executeUpdate(sqlCreateRequests);
+            try {
+                stmt.executeUpdate("UPDATE don_hang SET handed_over_carrier = 1 WHERE UPPER(order_status) IN ('DA_BAN_GIAO', 'DANG_GIAO', 'HOAN_THANH', 'DA_GIAO') AND IFNULL(handed_over_carrier, 0) = 0");
+            } catch (SQLException ignored) {}
+        } catch (SQLException ignored) {}
     }
 
     public static void repairVoucherEncoding() {
         try (Connection conn = DBContext.getConnection();
              Statement st = conn.createStatement()) {
+            try { st.executeUpdate("ALTER TABLE ma_giam_gia ADD COLUMN max_order_amount DOUBLE DEFAULT 0 AFTER min_order_amount"); } catch (SQLException ignored) {}
             st.executeUpdate("UPDATE ma_giam_gia SET title = 'Ưu đãi đặc biệt giảm 35.000đ', description = 'Giảm trực tiếp 35.000đ cho đơn từ 400.000đ' WHERE code = 'BTSPN35'");
             st.executeUpdate("UPDATE ma_giam_gia SET title = 'Ưu đãi đặc biệt giảm 25.000đ', description = 'Giảm trực tiếp 25.000đ cho đơn từ 300.000đ' WHERE code = 'BTSPN25'");
             st.executeUpdate("UPDATE ma_giam_gia SET title = 'Ưu đãi đặc biệt giảm 50.000đ', description = 'Giảm trực tiếp 50.000đ cho đơn từ 500.000đ' WHERE code = 'BTSPN50'");
@@ -546,12 +586,22 @@ public class DataStore {
         return updatedInDb || memoryUsers.containsKey(cleanUser);
     }
 
+    private static void populateOrderCancelFields(Order order, ResultSet rs) {
+        if (order == null || rs == null) return;
+        try { order.setHandedOverCarrier(rs.getInt("handed_over_carrier") == 1); } catch (SQLException ignored) {}
+        try { order.setCancelRequestStatus(rs.getString("cancel_request_status")); } catch (SQLException ignored) {}
+        try { order.setCancelAdminNote(rs.getString("cancel_admin_note")); } catch (SQLException ignored) {}
+        try { order.setRefundStatus(rs.getString("refund_status")); } catch (SQLException ignored) {}
+        try { order.setRefundAmount(rs.getDouble("refund_amount")); } catch (SQLException ignored) {}
+        try { order.setRefundAt(rs.getString("refund_at")); } catch (SQLException ignored) {}
+    }
+
     /**
      * Lấy danh sách tất cả đơn hàng trên hệ thống
      */
     public static List<Order> getAllOrders() {
         List<Order> list = new ArrayList<>();
-        String sql = "SELECT id, order_code, username, recipient_name, recipient_phone, delivery_address, voucher_code, subtotal, discount_amount, shipping_fee, total_amount, payment_method_code, payment_method_name, payment_status, order_status, note, cancel_reason, transaction_id, created_at FROM don_hang ORDER BY id DESC";
+        String sql = "SELECT id, order_code, username, recipient_name, recipient_phone, delivery_address, voucher_code, subtotal, discount_amount, shipping_fee, total_amount, payment_method_code, payment_method_name, payment_status, order_status, handed_over_carrier, note, cancel_reason, cancel_request_status, cancel_admin_note, refund_status, refund_amount, DATE_FORMAT(refund_at, '%Y-%m-%d %H:%i:%s') AS refund_at, transaction_id, created_at FROM don_hang ORDER BY id DESC";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -578,6 +628,7 @@ public class DataStore {
                         rs.getString("transaction_id"),
                         rs.getString("created_at")
                 );
+                populateOrderCancelFields(order, rs);
                 list.add(order);
             }
         } catch (SQLException e) {
@@ -2945,7 +2996,7 @@ public class DataStore {
         if (code == null || code.trim().isEmpty()) return null;
         String cleanCode = code.trim().toUpperCase();
 
-        String sql = "SELECT id, code, title, description, discount_type, discount_value, min_order_amount, max_discount_amount, start_date, end_date, is_active, usage_limit, used_count FROM ma_giam_gia WHERE UPPER(code) = ?";
+        String sql = "SELECT id, code, title, description, discount_type, discount_value, min_order_amount, COALESCE(max_order_amount, 0) AS max_order_amount, max_discount_amount, start_date, end_date, is_active, usage_limit, used_count FROM ma_giam_gia WHERE UPPER(code) = ?";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, cleanCode);
@@ -2960,6 +3011,7 @@ public class DataStore {
                             rs.getString("discount_type"),
                             rs.getDouble("discount_value"),
                             rs.getDouble("min_order_amount"),
+                            rs.getDouble("max_order_amount"),
                             rs.getDouble("max_discount_amount"),
                             rs.getString("start_date"),
                             rs.getString("end_date"),
@@ -2984,7 +3036,7 @@ public class DataStore {
      */
     public static List<Voucher> getActiveVouchers() {
         List<Voucher> list = new ArrayList<>();
-        String sql = "SELECT id, code, title, description, discount_type, discount_value, min_order_amount, max_discount_amount, start_date, end_date, is_active, usage_limit, used_count FROM ma_giam_gia WHERE is_active = 1";
+        String sql = "SELECT id, code, title, description, discount_type, discount_value, min_order_amount, COALESCE(max_order_amount, 0) AS max_order_amount, max_discount_amount, start_date, end_date, is_active, usage_limit, used_count FROM ma_giam_gia WHERE is_active = 1";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -2998,6 +3050,7 @@ public class DataStore {
                         rs.getString("discount_type"),
                         rs.getDouble("discount_value"),
                         rs.getDouble("min_order_amount"),
+                        rs.getDouble("max_order_amount"),
                         rs.getDouble("max_discount_amount"),
                         rs.getString("start_date"),
                         rs.getString("end_date"),
@@ -3020,7 +3073,7 @@ public class DataStore {
      */
     public static List<Voucher> getAllVouchersList() {
         List<Voucher> list = new ArrayList<>();
-        String sql = "SELECT id, code, title, description, discount_type, discount_value, min_order_amount, max_discount_amount, start_date, end_date, is_active, usage_limit, used_count FROM ma_giam_gia ORDER BY id DESC";
+        String sql = "SELECT id, code, title, description, discount_type, discount_value, min_order_amount, COALESCE(max_order_amount, 0) AS max_order_amount, max_discount_amount, start_date, end_date, is_active, usage_limit, used_count FROM ma_giam_gia ORDER BY id DESC";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -3034,6 +3087,7 @@ public class DataStore {
                         rs.getString("discount_type"),
                         rs.getDouble("discount_value"),
                         rs.getDouble("min_order_amount"),
+                        rs.getDouble("max_order_amount"),
                         rs.getDouble("max_discount_amount"),
                         rs.getString("start_date"),
                         rs.getString("end_date"),
@@ -3052,7 +3106,7 @@ public class DataStore {
      * Lấy thông tin mã giảm giá theo ID
      */
     public static Voucher getVoucherById(int id) {
-        String sql = "SELECT id, code, title, description, discount_type, discount_value, min_order_amount, max_discount_amount, start_date, end_date, is_active, usage_limit, used_count FROM ma_giam_gia WHERE id = ?";
+        String sql = "SELECT id, code, title, description, discount_type, discount_value, min_order_amount, COALESCE(max_order_amount, 0) AS max_order_amount, max_discount_amount, start_date, end_date, is_active, usage_limit, used_count FROM ma_giam_gia WHERE id = ?";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
@@ -3067,6 +3121,7 @@ public class DataStore {
                             rs.getString("discount_type"),
                             rs.getDouble("discount_value"),
                             rs.getDouble("min_order_amount"),
+                            rs.getDouble("max_order_amount"),
                             rs.getDouble("max_discount_amount"),
                             rs.getString("start_date"),
                             rs.getString("end_date"),
@@ -3099,7 +3154,7 @@ public class DataStore {
             return "Mã giảm giá '" + cleanCode + "' đã tồn tại trên hệ thống!";
         }
 
-        String sql = "INSERT INTO ma_giam_gia (code, title, description, discount_type, discount_value, min_order_amount, max_discount_amount, start_date, end_date, is_active, usage_limit, used_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO ma_giam_gia (code, title, description, discount_type, discount_value, min_order_amount, max_order_amount, max_discount_amount, start_date, end_date, is_active, usage_limit, used_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, v.getCode());
@@ -3108,12 +3163,13 @@ public class DataStore {
             ps.setString(4, v.getDiscountType());
             ps.setDouble(5, v.getDiscountValue());
             ps.setDouble(6, v.getMinOrderAmount());
-            ps.setDouble(7, v.getMaxDiscountAmount());
-            ps.setString(8, v.getStartDate());
-            ps.setString(9, v.getEndDate());
-            ps.setBoolean(10, v.isActive());
-            ps.setInt(11, v.getUsageLimit());
-            ps.setInt(12, 0);
+            ps.setDouble(7, v.getMaxOrderAmount());
+            ps.setDouble(8, v.getMaxDiscountAmount());
+            ps.setString(9, v.getStartDate());
+            ps.setString(10, v.getEndDate());
+            ps.setBoolean(11, v.isActive());
+            ps.setInt(12, v.getUsageLimit());
+            ps.setInt(13, 0);
             ps.executeUpdate();
 
             try (ResultSet rs = ps.getGeneratedKeys()) {
@@ -3144,7 +3200,7 @@ public class DataStore {
             return "Mã giảm giá '" + cleanCode + "' trùng với một mã khác đã tồn tại!";
         }
 
-        String sql = "UPDATE ma_giam_gia SET code = ?, title = ?, description = ?, discount_type = ?, discount_value = ?, min_order_amount = ?, max_discount_amount = ?, start_date = ?, end_date = ?, is_active = ?, usage_limit = ? WHERE id = ?";
+        String sql = "UPDATE ma_giam_gia SET code = ?, title = ?, description = ?, discount_type = ?, discount_value = ?, min_order_amount = ?, max_order_amount = ?, max_discount_amount = ?, start_date = ?, end_date = ?, is_active = ?, usage_limit = ? WHERE id = ?";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, v.getCode());
@@ -3153,12 +3209,13 @@ public class DataStore {
             ps.setString(4, v.getDiscountType());
             ps.setDouble(5, v.getDiscountValue());
             ps.setDouble(6, v.getMinOrderAmount());
-            ps.setDouble(7, v.getMaxDiscountAmount());
-            ps.setString(8, v.getStartDate());
-            ps.setString(9, v.getEndDate());
-            ps.setBoolean(10, v.isActive());
-            ps.setInt(11, v.getUsageLimit());
-            ps.setInt(12, v.getId());
+            ps.setDouble(7, v.getMaxOrderAmount());
+            ps.setDouble(8, v.getMaxDiscountAmount());
+            ps.setString(9, v.getStartDate());
+            ps.setString(10, v.getEndDate());
+            ps.setBoolean(11, v.isActive());
+            ps.setInt(12, v.getUsageLimit());
+            ps.setInt(13, v.getId());
             ps.executeUpdate();
         } catch (SQLException ignored) {}
 
@@ -3635,7 +3692,7 @@ public class DataStore {
         String cleanCode = orderCode.trim();
 
         // 1. Tìm trong MySQL (Nguồn dữ liệu chuẩn)
-        String sql = "SELECT id, order_code, username, address_id, recipient_name, recipient_phone, delivery_address, voucher_code, subtotal, discount_amount, shipping_fee, total_amount, payment_method_code, payment_method_name, payment_status, order_status, note, cancel_reason, transaction_id, created_at FROM don_hang WHERE order_code = ?";
+        String sql = "SELECT id, order_code, username, address_id, recipient_name, recipient_phone, delivery_address, voucher_code, subtotal, discount_amount, shipping_fee, total_amount, payment_method_code, payment_method_name, payment_status, order_status, handed_over_carrier, note, cancel_reason, cancel_request_status, cancel_admin_note, refund_status, refund_amount, DATE_FORMAT(refund_at, '%Y-%m-%d %H:%i:%s') AS refund_at, transaction_id, created_at FROM don_hang WHERE order_code = ?";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, cleanCode);
@@ -3669,6 +3726,7 @@ public class DataStore {
                             rs.getString("transaction_id"),
                             rs.getString("created_at")
                     );
+                    populateOrderCancelFields(o, rs);
 
                     // Lấy chi tiết items (tự động ghép thông tin với bảng books để luôn có Tên sách & Ảnh chính xác)
                     List<OrderItem> items = new ArrayList<>();
@@ -3725,7 +3783,7 @@ public class DataStore {
         if (username == null || username.trim().isEmpty()) return list;
 
         Set<String> seenCodes = new HashSet<>();
-        String sql = "SELECT id, order_code, username, address_id, recipient_name, recipient_phone, delivery_address, voucher_code, subtotal, discount_amount, shipping_fee, total_amount, payment_method_code, payment_method_name, payment_status, order_status, note, cancel_reason, transaction_id, created_at FROM don_hang WHERE LOWER(username) = ? ORDER BY id DESC";
+        String sql = "SELECT id, order_code, username, address_id, recipient_name, recipient_phone, delivery_address, voucher_code, subtotal, discount_amount, shipping_fee, total_amount, payment_method_code, payment_method_name, payment_status, order_status, handed_over_carrier, note, cancel_reason, cancel_request_status, cancel_admin_note, refund_status, refund_amount, DATE_FORMAT(refund_at, '%Y-%m-%d %H:%i:%s') AS refund_at, transaction_id, created_at FROM don_hang WHERE LOWER(username) = ? ORDER BY id DESC";
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username.trim().toLowerCase());
@@ -3753,6 +3811,7 @@ public class DataStore {
                             rs.getString("transaction_id"),
                             rs.getString("created_at")
                     );
+                    populateOrderCancelFields(o, rs);
                     list.add(o);
                     if (o.getOrderCode() != null) {
                         seenCodes.add(o.getOrderCode().toLowerCase());
@@ -3851,16 +3910,76 @@ public class DataStore {
         private final boolean success;
         private final String message;
         private final Order order;
+        private final String code;
 
         public OrderResult(boolean success, String message, Order order) {
+            this(success, message, order, success ? "OK" : "ERROR");
+        }
+
+        public OrderResult(boolean success, String message, Order order, String code) {
             this.success = success;
             this.message = message;
             this.order = order;
+            this.code = code != null ? code : (success ? "OK" : "ERROR");
         }
 
         public boolean isSuccess() { return success; }
         public String getMessage() { return message; }
         public Order getOrder() { return order; }
+        public String getCode() { return code; }
+    }
+
+    public static class CancelEligibility {
+        private final boolean allowed;
+        private final String code;
+        private final String message;
+
+        public CancelEligibility(boolean allowed, String code, String message) {
+            this.allowed = allowed;
+            this.code = code;
+            this.message = message;
+        }
+
+        public boolean isAllowed() { return allowed; }
+        public String getCode() { return code; }
+        public String getMessage() { return message; }
+    }
+
+    /**
+     * Đánh giá điều kiện gửi yêu cầu hủy đơn hàng cho khách hàng theo đúng 6 quy tắc nghiệp vụ Bookora.
+     */
+    public static CancelEligibility evaluateCustomerCancelEligibility(Order order) {
+        if (order == null) {
+            return new CancelEligibility(false, "NOT_FOUND", "Không tìm thấy thông tin đơn hàng!");
+        }
+        String reqStatus = order.getCancelRequestStatus();
+        String st = order.getOrderStatus() != null ? order.getOrderStatus().trim().toUpperCase() : "CHO_XAC_NHAN";
+
+        // Quy tắc 6: Không cho phép gửi nhiều yêu cầu hủy trùng lặp khi yêu cầu trước đang chờ Admin xử lý
+        if ("PENDING".equalsIgnoreCase(reqStatus)) {
+            return new CancelEligibility(false, "DUPLICATE_PENDING",
+                    "Đơn hàng này đang có yêu cầu hủy chờ Admin xử lý. Vui lòng không gửi lại yêu cầu trùng lặp!");
+        }
+        // Quy tắc 5: Đã hủy
+        if ("DA_HUY".equals(st) || "CANCELLED".equals(st)) {
+            return new CancelEligibility(false, "ALREADY_CANCELLED",
+                    "Đơn hàng đã bị hủy trước đó, không thể gửi yêu cầu hủy lần nữa.");
+        }
+        // Quy tắc 4: Đã giao thành công
+        if ("HOAN_THANH".equals(st) || "DA_GIAO".equals(st) || "DELIVERED".equals(st)) {
+            return new CancelEligibility(false, "ALREADY_DELIVERED",
+                    "Đơn hàng đã giao thành công nên không thể hủy. Quý khách vui lòng sử dụng chức năng trả hàng/hoàn tiền hoặc liên hệ hỗ trợ nếu sản phẩm gặp vấn đề.");
+        }
+        // Quy tắc 3 & Quy tắc 2 (nếu đã bàn giao vận chuyển)
+        if ("DA_BAN_GIAO".equals(st) || "DANG_GIAO".equals(st) || "SHIPPING".equals(st) || order.isHandedOverCarrier()) {
+            return new CancelEligibility(false, "IN_TRANSIT",
+                    "Đơn hàng đã được bàn giao cho đơn vị vận chuyển / đang giao hàng nên không thể hủy trực tiếp. Vui lòng liên hệ bộ phận hỗ trợ Bookora (Hotline: 1900 6868 hoặc trang Liên hệ) để được hỗ trợ.");
+        }
+        // Quy tắc 1 & Quy tắc 2 (Đang chuẩn bị hàng và chưa bàn giao ĐVVC)
+        if ("CHO_XAC_NHAN".equals(st) || "PENDING".equals(st) || "DANG_XU_LY".equals(st) || "DANG_CHUAN_BI".equals(st)) {
+            return new CancelEligibility(true, "ELIGIBLE", "Đơn hàng đủ điều kiện gửi yêu cầu hủy.");
+        }
+        return new CancelEligibility(false, "INVALID_STATUS", "Không thể hủy đơn hàng ở trạng thái hiện tại.");
     }
 
     public static class OrderPageResult {
@@ -3909,8 +4028,12 @@ public class DataStore {
         }
 
         if (status != null && !status.trim().isEmpty() && !"ALL".equalsIgnoreCase(status.trim())) {
-            whereClause.append(" AND UPPER(order_status) = ? ");
-            params.add(status.trim().toUpperCase());
+            if ("CANCEL_PENDING".equalsIgnoreCase(status.trim())) {
+                whereClause.append(" AND UPPER(IFNULL(cancel_request_status, 'NONE')) = 'PENDING' ");
+            } else {
+                whereClause.append(" AND UPPER(order_status) = ? ");
+                params.add(status.trim().toUpperCase());
+            }
         }
 
         if (fromDate != null && !fromDate.trim().isEmpty()) {
@@ -3924,7 +4047,7 @@ public class DataStore {
         }
 
         String countSql = "SELECT COUNT(*) FROM don_hang " + whereClause;
-        String dataSql = "SELECT id, order_code, username, address_id, recipient_name, recipient_phone, delivery_address, voucher_code, subtotal, discount_amount, shipping_fee, total_amount, payment_method_code, payment_method_name, payment_status, order_status, note, cancel_reason, transaction_id, created_at FROM don_hang " + whereClause + " ORDER BY id DESC LIMIT ? OFFSET ?";
+        String dataSql = "SELECT id, order_code, username, address_id, recipient_name, recipient_phone, delivery_address, voucher_code, subtotal, discount_amount, shipping_fee, total_amount, payment_method_code, payment_method_name, payment_status, order_status, handed_over_carrier, note, cancel_reason, cancel_request_status, cancel_admin_note, refund_status, refund_amount, DATE_FORMAT(refund_at, '%Y-%m-%d %H:%i:%s') AS refund_at, transaction_id, created_at FROM don_hang " + whereClause + " ORDER BY id DESC LIMIT ? OFFSET ?";
 
         try (Connection conn = DBContext.getConnection()) {
             // 1. Tính tổng số đơn hàng theo bộ lọc
@@ -3969,6 +4092,7 @@ public class DataStore {
                                 rs.getString("transaction_id"),
                                 rs.getString("created_at")
                         );
+                        populateOrderCancelFields(o, rs);
                         list.add(o);
                     }
                 }
@@ -4020,7 +4144,11 @@ public class DataStore {
                     if (!mCode && !mRec && !mPhone && !mUser) match = false;
                 }
                 if (match && status != null && !status.trim().isEmpty() && !"ALL".equalsIgnoreCase(status.trim())) {
-                    if (!status.trim().equalsIgnoreCase(mo.getOrderStatus())) match = false;
+                    if ("CANCEL_PENDING".equalsIgnoreCase(status.trim())) {
+                        if (!"PENDING".equalsIgnoreCase(mo.getCancelRequestStatus())) match = false;
+                    } else if (!status.trim().equalsIgnoreCase(mo.getOrderStatus())) {
+                        match = false;
+                    }
                 }
                 if (match) filteredMem.add(mo);
             }
@@ -4051,6 +4179,9 @@ public class DataStore {
         if (!"CHO_XAC_NHAN".equalsIgnoreCase(order.getOrderStatus())) {
             return new OrderResult(false, "Chỉ có thể xác nhận đơn hàng đang ở trạng thái 'Chờ xác nhận'! (Trạng thái hiện tại: " + order.getOrderStatusText() + ")", order);
         }
+        if ("PENDING".equalsIgnoreCase(order.getCancelRequestStatus())) {
+            return new OrderResult(false, "Đơn hàng đang có yêu cầu hủy chờ Admin xử lý. Vui lòng Chấp nhận hoặc Từ chối yêu cầu hủy trước!", order, "PENDING_CANCEL_EXISTS");
+        }
 
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement("UPDATE don_hang SET order_status = 'DANG_XU_LY' WHERE order_code = ? AND order_status = 'CHO_XAC_NHAN'")) {
@@ -4076,7 +4207,7 @@ public class DataStore {
 
     /**
      * Cập nhật trạng thái giao hàng theo luồng nghiệp vụ:
-     * Chờ xác nhận (CHO_XAC_NHAN) -> Đang xử lý (DANG_XU_LY) -> Đang giao (DANG_GIAO) -> Đã giao / Hoàn thành (HOAN_THANH)
+     * CHO_XAC_NHAN -> DANG_XU_LY -> DANG_CHUAN_BI (chưa bàn giao ĐVVC) -> DA_BAN_GIAO -> DANG_GIAO -> HOAN_THANH
      */
     public static synchronized OrderResult updateDeliveryStatus(String orderCode, String newStatus) {
         if (orderCode == null || orderCode.trim().isEmpty() || newStatus == null || newStatus.trim().isEmpty()) {
@@ -4087,35 +4218,54 @@ public class DataStore {
             return new OrderResult(false, "Không tìm thấy đơn hàng #" + orderCode + "!", null);
         }
 
-        String curStatus = order.getOrderStatus();
+        String curStatus = order.getOrderStatus() != null ? order.getOrderStatus().trim().toUpperCase() : "";
         String targetStatus = newStatus.trim().toUpperCase();
 
         if ("DA_GIAO".equalsIgnoreCase(targetStatus)) {
             targetStatus = "HOAN_THANH";
         }
 
+        if ("PENDING".equalsIgnoreCase(order.getCancelRequestStatus())
+                && ("DA_BAN_GIAO".equals(targetStatus) || "DANG_GIAO".equals(targetStatus) || "HOAN_THANH".equals(targetStatus))) {
+            return new OrderResult(false, "Đơn hàng đang có yêu cầu hủy chờ duyệt. Vui lòng xử lý (Chấp nhận hoặc Từ chối) yêu cầu hủy trước khi bàn giao vận chuyển!", order, "PENDING_CANCEL_EXISTS");
+        }
+
         // Kiểm tra tính hợp lệ của luồng chuyển đổi trạng thái
-        if ("CHO_XAC_NHAN".equalsIgnoreCase(curStatus)) {
-            if (!"DANG_XU_LY".equalsIgnoreCase(targetStatus)) {
+        if ("CHO_XAC_NHAN".equals(curStatus)) {
+            if (!"DANG_XU_LY".equals(targetStatus)) {
                 return new OrderResult(false, "Đơn hàng 'Chờ xác nhận' chỉ có thể chuyển sang 'Đang xử lý'!", order);
             }
-        } else if ("DANG_XU_LY".equalsIgnoreCase(curStatus)) {
-            if (!"DANG_GIAO".equalsIgnoreCase(targetStatus)) {
-                return new OrderResult(false, "Đơn hàng 'Đang xử lý' chỉ có thể chuyển sang 'Đang giao'!", order);
+        } else if ("DANG_XU_LY".equals(curStatus)) {
+            if (!"DANG_CHUAN_BI".equals(targetStatus) && !"DA_BAN_GIAO".equals(targetStatus) && !"DANG_GIAO".equals(targetStatus)) {
+                return new OrderResult(false, "Đơn hàng 'Đang xử lý' chỉ có thể chuyển sang 'Đang chuẩn bị hàng', 'Đã bàn giao vận chuyển' hoặc 'Đang giao'!", order);
             }
-        } else if ("DANG_GIAO".equalsIgnoreCase(curStatus)) {
-            if (!"HOAN_THANH".equalsIgnoreCase(targetStatus)) {
+        } else if ("DANG_CHUAN_BI".equals(curStatus)) {
+            if (!"DA_BAN_GIAO".equals(targetStatus) && !"DANG_GIAO".equals(targetStatus)) {
+                return new OrderResult(false, "Đơn hàng 'Đang chuẩn bị hàng' chỉ có thể chuyển sang 'Đã bàn giao vận chuyển' hoặc 'Đang giao'!", order);
+            }
+        } else if ("DA_BAN_GIAO".equals(curStatus)) {
+            if (!"DANG_GIAO".equals(targetStatus) && !"HOAN_THANH".equals(targetStatus)) {
+                return new OrderResult(false, "Đơn hàng 'Đã bàn giao vận chuyển' chỉ có thể chuyển sang 'Đang giao' hoặc 'Đã giao thành công'!", order);
+            }
+        } else if ("DANG_GIAO".equals(curStatus)) {
+            if (!"HOAN_THANH".equals(targetStatus)) {
                 return new OrderResult(false, "Đơn hàng 'Đang giao' chỉ có thể chuyển sang 'Đã giao' (Hoàn thành)!", order);
             }
         } else {
             return new OrderResult(false, "Không thể chuyển trạng thái từ '" + order.getOrderStatusText() + "' sang '" + targetStatus + "'!", order);
         }
 
+        boolean newHandedOver = order.isHandedOverCarrier()
+                || "DA_BAN_GIAO".equals(targetStatus)
+                || "DANG_GIAO".equals(targetStatus)
+                || "HOAN_THANH".equals(targetStatus);
+
         try (Connection conn = DBContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement("UPDATE don_hang SET order_status = ?, payment_status = IF(? = 'HOAN_THANH', 'PAID', payment_status) WHERE order_code = ?")) {
+             PreparedStatement ps = conn.prepareStatement("UPDATE don_hang SET order_status = ?, handed_over_carrier = ?, payment_status = IF(? = 'HOAN_THANH', 'PAID', payment_status) WHERE order_code = ?")) {
             ps.setString(1, targetStatus);
-            ps.setString(2, targetStatus);
-            ps.setString(3, orderCode.trim());
+            ps.setInt(2, newHandedOver ? 1 : 0);
+            ps.setString(3, targetStatus);
+            ps.setString(4, orderCode.trim());
             int rows = ps.executeUpdate();
             if (rows <= 0) {
                 return new OrderResult(false, "Không thể cập nhật trạng thái đơn hàng (Đơn hàng không tồn tại hoặc đã bị xóa).", order);
@@ -4125,28 +4275,349 @@ public class DataStore {
         }
 
         order.setOrderStatus(targetStatus);
-        if ("HOAN_THANH".equalsIgnoreCase(targetStatus)) {
+        order.setHandedOverCarrier(newHandedOver);
+        if ("HOAN_THANH".equals(targetStatus)) {
             order.setPaymentStatus("PAID");
         }
 
         for (Order mo : memoryOrders) {
             if (orderCode.trim().equalsIgnoreCase(mo.getOrderCode())) {
                 mo.setOrderStatus(targetStatus);
-                if ("HOAN_THANH".equalsIgnoreCase(targetStatus)) {
+                mo.setHandedOverCarrier(newHandedOver);
+                if ("HOAN_THANH".equals(targetStatus)) {
                     mo.setPaymentStatus("PAID");
                 }
                 break;
             }
         }
 
-        String displayStatusText = "HOAN_THANH".equalsIgnoreCase(targetStatus) ? "Đã giao hàng (Hoàn thành)" : "Đang giao hàng";
+        String displayStatusText = order.getOrderStatusText();
         return new OrderResult(true, "Cập nhật trạng thái đơn hàng #" + orderCode + " thành công: " + displayStatusText, order);
     }
 
+    private static boolean isPaidOnlineOrder(Order order) {
+        if (order == null) return false;
+        String method = order.getPaymentMethodCode() != null ? order.getPaymentMethodCode().trim().toUpperCase() : "COD";
+        String paySt = order.getPaymentStatus() != null ? order.getPaymentStatus().trim().toUpperCase() : "";
+        boolean isOnline = !method.isEmpty() && !"COD".equals(method);
+        boolean isPaid = "PAID".equals(paySt) || "DA_THANH_TOAN".equals(paySt);
+        return isOnline && isPaid;
+    }
+
+    private static void restoreOrderInventoryInTx(Connection conn, Order order) throws SQLException {
+        if (order == null || order.getItems() == null || order.getItems().isEmpty()) return;
+        String sqlBooks = "UPDATE books SET stock = stock + ? WHERE id = ?";
+        String sqlKho = "UPDATE kho SET quantity = quantity + ?, status = 'CON_HANG' WHERE book_id = ?";
+        try (PreparedStatement psBooks = conn.prepareStatement(sqlBooks);
+             PreparedStatement psKho = conn.prepareStatement(sqlKho)) {
+            for (OrderItem item : order.getItems()) {
+                psBooks.setInt(1, item.getQuantity());
+                psBooks.setInt(2, item.getBookId());
+                psBooks.executeUpdate();
+
+                psKho.setInt(1, item.getQuantity());
+                psKho.setInt(2, item.getBookId());
+                psKho.executeUpdate();
+            }
+        }
+    }
+
+    private static void restoreOrderInventoryInMemory(Order order) {
+        if (order == null || order.getItems() == null) return;
+        for (OrderItem it : order.getItems()) {
+            for (Book b : memoryBooks) {
+                if (b.getId() == it.getBookId()) {
+                    b.setStock(b.getStock() + it.getQuantity());
+                    break;
+                }
+            }
+        }
+    }
+
     /**
-     * Hủy đơn hàng và hoàn trả tồn kho nguyên tử (phục vụ cả Nhân viên/Admin và Khách hàng)
+     * Khách hàng gửi yêu cầu hủy đơn hàng (Lưu vào bảng yeu_cau_huy_don + cập nhật don_hang + tạo thông báo Admin).
+     * Kiểm tra chặt chẽ tất cả 6 quy tắc nghiệp vụ, không hủy trực tiếp đơn hàng cho tới khi Admin duyệt.
+     */
+    public static synchronized OrderResult submitCustomerCancelRequest(String orderCode, String username, String reason) {
+        if (orderCode == null || orderCode.trim().isEmpty()) {
+            return new OrderResult(false, "Mã đơn hàng không hợp lệ!", null, "INVALID_CODE");
+        }
+        Order order = getOrderByCode(orderCode, null);
+        if (order == null) {
+            return new OrderResult(false, "Không tìm thấy đơn hàng #" + orderCode + "!", null, "NOT_FOUND");
+        }
+        if (username == null || !order.getUsername().equalsIgnoreCase(username.trim())) {
+            return new OrderResult(false, "Bạn không có quyền thao tác trên đơn hàng này!", null, "FORBIDDEN");
+        }
+
+        CancelEligibility elig = evaluateCustomerCancelEligibility(order);
+        if (!elig.isAllowed()) {
+            return new OrderResult(false, elig.getMessage(), order, elig.getCode());
+        }
+
+        if (reason == null || reason.trim().isEmpty()) {
+            return new OrderResult(false, "Vui lòng chọn hoặc nhập lý do yêu cầu hủy đơn hàng!", order, "MISSING_REASON");
+        }
+        String cleanReason = reason.trim();
+        if (cleanReason.length() > 450) {
+            cleanReason = cleanReason.substring(0, 450);
+        }
+
+        int requestId = 0;
+        try (Connection conn = DBContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                // Kiểm tra lại trong transaction tránh gửi trùng lặp đồng thời (Quy tắc 6)
+                try (PreparedStatement psCheck = conn.prepareStatement("SELECT COUNT(*) FROM yeu_cau_huy_don WHERE order_code = ? AND status = 'PENDING'")) {
+                    psCheck.setString(1, orderCode.trim());
+                    try (ResultSet rs = psCheck.executeQuery()) {
+                        if (rs.next() && rs.getInt(1) > 0) {
+                            conn.rollback();
+                            return new OrderResult(false, "Đơn hàng này đang có yêu cầu hủy chờ Admin xử lý. Vui lòng không gửi lại yêu cầu trùng lặp!", order, "DUPLICATE_PENDING");
+                        }
+                    }
+                }
+
+                String updateOrderSql = "UPDATE don_hang SET cancel_request_status = 'PENDING', cancel_reason = ?, cancel_admin_note = NULL "
+                        + "WHERE order_code = ? AND UPPER(order_status) IN ('CHO_XAC_NHAN', 'DANG_XU_LY', 'DANG_CHUAN_BI') "
+                        + "AND IFNULL(handed_over_carrier, 0) = 0 AND UPPER(IFNULL(cancel_request_status, 'NONE')) != 'PENDING'";
+                int rows;
+                try (PreparedStatement psUpdate = conn.prepareStatement(updateOrderSql)) {
+                    psUpdate.setString(1, cleanReason);
+                    psUpdate.setString(2, orderCode.trim());
+                    rows = psUpdate.executeUpdate();
+                }
+                if (rows <= 0) {
+                    conn.rollback();
+                    return new OrderResult(false, "Đơn hàng không đủ điều kiện gửi yêu cầu hủy hoặc đã thay đổi trạng thái.", order, "STATE_CHANGED");
+                }
+
+                String insertReqSql = "INSERT INTO yeu_cau_huy_don (order_id, order_code, username, order_status_at_request, reason, status, created_at) "
+                        + "VALUES (?, ?, ?, ?, ?, 'PENDING', NOW())";
+                try (PreparedStatement psReq = conn.prepareStatement(insertReqSql, Statement.RETURN_GENERATED_KEYS)) {
+                    psReq.setInt(1, order.getId());
+                    psReq.setString(2, order.getOrderCode());
+                    psReq.setString(3, order.getUsername());
+                    psReq.setString(4, order.getOrderStatus());
+                    psReq.setString(5, cleanReason);
+                    psReq.executeUpdate();
+                    try (ResultSet gk = psReq.getGeneratedKeys()) {
+                        if (gk.next()) requestId = gk.getInt(1);
+                    }
+                }
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                return new OrderResult(false, "Lỗi cơ sở dữ liệu khi lưu yêu cầu hủy đơn: " + e.getMessage(), order, "DB_ERROR");
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            return new OrderResult(false, "Không thể kết nối cơ sở dữ liệu để gửi yêu cầu hủy!", order, "DB_ERROR");
+        }
+
+        order.setCancelRequestStatus("PENDING");
+        order.setCancelReason(cleanReason);
+        order.setCancelAdminNote("");
+        for (Order mo : memoryOrders) {
+            if (orderCode.trim().equalsIgnoreCase(mo.getOrderCode())) {
+                mo.setCancelRequestStatus("PENDING");
+                mo.setCancelReason(cleanReason);
+                mo.setCancelAdminNote("");
+                break;
+            }
+        }
+
+        try {
+            String customerName = (order.getRecipientName() != null && !order.getRecipientName().trim().isEmpty())
+                    ? order.getRecipientName()
+                    : username;
+            String title = "Yêu cầu hủy đơn hàng #" + orderCode;
+            String message = "Khách hàng " + customerName + " yêu cầu hủy đơn #" + orderCode + " (" + order.getOrderStatusText() + "). Lý do: " + cleanReason;
+            String refId = order.getOrderCode() + "#REQ" + (requestId > 0 ? requestId : System.currentTimeMillis());
+            createAdminNotification(title, message, "ORDER_CANCEL", refId, "/admin/orders?orderCode=" + order.getOrderCode());
+        } catch (Exception e) {
+            System.err.println("⚠️ Lỗi tạo thông báo yêu cầu hủy đơn: " + e.getMessage());
+        }
+
+        return new OrderResult(true, "Đã gửi yêu cầu hủy đơn hàng thành công! Yêu cầu đang chờ Admin xử lý.", order, "PENDING_CREATED");
+    }
+
+    /**
+     * Admin xử lý yêu cầu hủy đơn hàng của khách hàng (Chấp nhận / Từ chối).
+     * - APPROVE: Chuyển đơn hàng sang DA_HUY, hoàn trả tồn kho nguyên tử và tự động xử lý hoàn tiền nếu đã thanh toán online.
+     * - REJECT: Giữ nguyên trạng thái đơn hàng hiện tại, cập nhật cancel_request_status = REJECTED và ghi nhận lý do từ chối cho khách.
+     */
+    public static synchronized OrderResult processCustomerCancelDecision(String orderCode, String adminUsername, String decision, String adminNote) {
+        if (orderCode == null || orderCode.trim().isEmpty() || decision == null || decision.trim().isEmpty()) {
+            return new OrderResult(false, "Thiếu thông tin mã đơn hàng hoặc quyết định xử lý!", null);
+        }
+        Order order = getOrderByCode(orderCode, null);
+        if (order == null) {
+            return new OrderResult(false, "Không tìm thấy đơn hàng #" + orderCode + "!", null);
+        }
+
+        String dec = decision.trim().toUpperCase();
+        if (!"APPROVE".equals(dec) && !"REJECT".equals(dec)) {
+            return new OrderResult(false, "Quyết định xử lý không hợp lệ (chỉ hỗ trợ APPROVE hoặc REJECT)!", order);
+        }
+
+        if (!"PENDING".equalsIgnoreCase(order.getCancelRequestStatus())) {
+            return new OrderResult(false, "Đơn hàng #" + orderCode + " hiện không có yêu cầu hủy nào đang chờ xử lý!", order);
+        }
+
+        if ("HOAN_THANH".equalsIgnoreCase(order.getOrderStatus()) || "DA_GIAO".equalsIgnoreCase(order.getOrderStatus())) {
+            return new OrderResult(false, "Đơn hàng đã hoàn thành giao hàng, không thể duyệt hủy!", order);
+        }
+        if ("DA_HUY".equalsIgnoreCase(order.getOrderStatus())) {
+            return new OrderResult(false, "Đơn hàng đã ở trạng thái Đã hủy!", order);
+        }
+
+        String cleanAdminNote = adminNote != null ? adminNote.trim() : "";
+        String processor = (adminUsername != null && !adminUsername.trim().isEmpty()) ? adminUsername.trim() : "admin";
+
+        if ("REJECT".equals(dec)) {
+            if (cleanAdminNote.isEmpty()) {
+                return new OrderResult(false, "Vui lòng nhập lý do từ chối yêu cầu hủy để thông báo cho khách hàng!", order);
+            }
+            try (Connection conn = DBContext.getConnection()) {
+                conn.setAutoCommit(false);
+                try {
+                    try (PreparedStatement psOrd = conn.prepareStatement("UPDATE don_hang SET cancel_request_status = 'REJECTED', cancel_admin_note = ? WHERE order_code = ? AND UPPER(IFNULL(cancel_request_status,'NONE')) = 'PENDING'")) {
+                        psOrd.setString(1, cleanAdminNote);
+                        psOrd.setString(2, orderCode.trim());
+                        int rows = psOrd.executeUpdate();
+                        if (rows <= 0) {
+                            conn.rollback();
+                            return new OrderResult(false, "Không thể từ chối (yêu cầu hủy không còn ở trạng thái chờ duyệt).", order);
+                        }
+                    }
+                    try (PreparedStatement psReq = conn.prepareStatement("UPDATE yeu_cau_huy_don SET status = 'REJECTED', admin_note = ?, processed_by = ?, processed_at = NOW() WHERE order_code = ? AND status = 'PENDING'")) {
+                        psReq.setString(1, cleanAdminNote);
+                        psReq.setString(2, processor);
+                        psReq.setString(3, orderCode.trim());
+                        psReq.executeUpdate();
+                    }
+                    conn.commit();
+                } catch (SQLException e) {
+                    conn.rollback();
+                    return new OrderResult(false, "Lỗi cơ sở dữ liệu khi từ chối yêu cầu hủy: " + e.getMessage(), order);
+                } finally {
+                    conn.setAutoCommit(true);
+                }
+            } catch (SQLException e) {
+                return new OrderResult(false, "Lỗi kết nối cơ sở dữ liệu: " + e.getMessage(), order);
+            }
+
+            order.setCancelRequestStatus("REJECTED");
+            order.setCancelAdminNote(cleanAdminNote);
+            for (Order mo : memoryOrders) {
+                if (orderCode.trim().equalsIgnoreCase(mo.getOrderCode())) {
+                    mo.setCancelRequestStatus("REJECTED");
+                    mo.setCancelAdminNote(cleanAdminNote);
+                    break;
+                }
+            }
+            return new OrderResult(true, "Đã từ chối yêu cầu hủy đơn #" + orderCode + ". Trạng thái đơn hàng được giữ nguyên (" + order.getOrderStatusText() + ").", order);
+        }
+
+        // APPROVE: Hủy đơn hàng, hoàn trả tồn kho & xử lý hoàn tiền online (nếu có)
+        boolean refundOnline = isPaidOnlineOrder(order);
+        String targetRefundStatus = refundOnline ? "REFUNDED" : "NONE";
+        double targetRefundAmount = refundOnline ? order.getTotalAmount() : 0;
+        String targetPayStatus = refundOnline ? "REFUNDED" : order.getPaymentStatus();
+        if (cleanAdminNote.isEmpty()) {
+            cleanAdminNote = refundOnline
+                    ? "Đã chấp nhận yêu cầu hủy đơn và hoàn tiền thanh toán trực tuyến."
+                    : "Đã chấp nhận yêu cầu hủy đơn hàng.";
+        }
+        String finalCancelReason = (order.getCancelReason() != null && !order.getCancelReason().isEmpty())
+                ? order.getCancelReason()
+                : cleanAdminNote;
+        String refundTimeStr = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+
+        try (Connection conn = DBContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String sqlOrd = "UPDATE don_hang SET order_status = 'DA_HUY', cancel_reason = ?, cancel_request_status = 'APPROVED', "
+                        + "cancel_admin_note = ?, payment_status = ?, refund_status = ?, refund_amount = ?, "
+                        + "refund_at = IF(? = 'REFUNDED', NOW(), refund_at) "
+                        + "WHERE order_code = ? AND order_status != 'DA_HUY'";
+                try (PreparedStatement psOrd = conn.prepareStatement(sqlOrd)) {
+                    psOrd.setString(1, finalCancelReason);
+                    psOrd.setString(2, cleanAdminNote);
+                    psOrd.setString(3, targetPayStatus);
+                    psOrd.setString(4, targetRefundStatus);
+                    psOrd.setDouble(5, targetRefundAmount);
+                    psOrd.setString(6, targetRefundStatus);
+                    psOrd.setString(7, orderCode.trim());
+                    int rows = psOrd.executeUpdate();
+                    if (rows <= 0) {
+                        conn.rollback();
+                        return new OrderResult(false, "Không thể duyệt hủy đơn hàng ở trạng thái hiện tại.", order);
+                    }
+                }
+
+                try (PreparedStatement psReq = conn.prepareStatement("UPDATE yeu_cau_huy_don SET status = 'APPROVED', admin_note = ?, processed_by = ?, refund_status = ?, refund_amount = ?, processed_at = NOW() WHERE order_code = ? AND status = 'PENDING'")) {
+                    psReq.setString(1, cleanAdminNote);
+                    psReq.setString(2, processor);
+                    psReq.setString(3, targetRefundStatus);
+                    psReq.setDouble(4, targetRefundAmount);
+                    psReq.setString(5, orderCode.trim());
+                    psReq.executeUpdate();
+                }
+
+                restoreOrderInventoryInTx(conn, order);
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                return new OrderResult(false, "Lỗi cơ sở dữ liệu khi duyệt hủy đơn: " + e.getMessage(), order);
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            return new OrderResult(false, "Lỗi kết nối cơ sở dữ liệu: " + e.getMessage(), order);
+        }
+
+        order.setOrderStatus("DA_HUY");
+        order.setCancelReason(finalCancelReason);
+        order.setCancelRequestStatus("APPROVED");
+        order.setCancelAdminNote(cleanAdminNote);
+        order.setPaymentStatus(targetPayStatus);
+        order.setRefundStatus(targetRefundStatus);
+        order.setRefundAmount(targetRefundAmount);
+        if (refundOnline) order.setRefundAt(refundTimeStr);
+
+        restoreOrderInventoryInMemory(order);
+        for (Order mo : memoryOrders) {
+            if (orderCode.trim().equalsIgnoreCase(mo.getOrderCode())) {
+                mo.setOrderStatus("DA_HUY");
+                mo.setCancelReason(finalCancelReason);
+                mo.setCancelRequestStatus("APPROVED");
+                mo.setCancelAdminNote(cleanAdminNote);
+                mo.setPaymentStatus(targetPayStatus);
+                mo.setRefundStatus(targetRefundStatus);
+                mo.setRefundAmount(targetRefundAmount);
+                if (refundOnline) mo.setRefundAt(refundTimeStr);
+                break;
+            }
+        }
+
+        String msg = refundOnline
+                ? "Đã chấp nhận hủy đơn #" + orderCode + ", hoàn trả tồn kho và hoàn tiền " + order.getFormattedRefundAmount() + " cho giao dịch thanh toán online!"
+                : "Đã chấp nhận hủy đơn #" + orderCode + " và hoàn trả tồn kho thành công!";
+        return new OrderResult(true, msg, order);
+    }
+
+    /**
+     * Hủy đơn hàng:
+     * - Nếu là Khách hàng (!isAdmin): chuyển sang quy trình gửi yêu cầu hủy chờ Admin duyệt (submitCustomerCancelRequest).
+     * - Nếu là Admin (isAdmin): hủy trực tiếp, hoàn trả tồn kho nguyên tử và tự động xử lý hoàn tiền nếu đã thanh toán online.
      */
     public static synchronized OrderResult cancelOrder(String orderCode, String username, boolean isAdmin, String reason) {
+        if (!isAdmin) {
+            return submitCustomerCancelRequest(orderCode, username, reason);
+        }
         if (orderCode == null || orderCode.trim().isEmpty()) {
             return new OrderResult(false, "Mã đơn hàng không hợp lệ!", null);
         }
@@ -4155,59 +4626,54 @@ public class DataStore {
             return new OrderResult(false, "Không tìm thấy đơn hàng #" + orderCode + "!", null);
         }
 
-        // 1. Phân quyền và kiểm tra điều kiện hủy
-        if (!isAdmin) {
-            if (username == null || !order.getUsername().equalsIgnoreCase(username.trim())) {
-                return new OrderResult(false, "Bạn không có quyền thao tác trên đơn hàng này!", null);
-            }
-            // Khách hàng chỉ được hủy khi trạng thái là CHO_XAC_NHAN
-            if (!"CHO_XAC_NHAN".equalsIgnoreCase(order.getOrderStatus())) {
-                return new OrderResult(false, "Không thể hủy đơn hàng ở trạng thái hiện tại.", order);
-            }
-        } else {
-            // Admin không thể hủy đơn đã giao hoặc đã hủy
-            if ("HOAN_THANH".equalsIgnoreCase(order.getOrderStatus()) || "DA_GIAO".equalsIgnoreCase(order.getOrderStatus())) {
-                return new OrderResult(false, "Không thể hủy đơn hàng đã hoàn tất giao hàng!", order);
-            }
-            if ("DA_HUY".equalsIgnoreCase(order.getOrderStatus())) {
-                return new OrderResult(false, "Đơn hàng này đã bị hủy trước đó!", order);
-            }
+        if ("HOAN_THANH".equalsIgnoreCase(order.getOrderStatus()) || "DA_GIAO".equalsIgnoreCase(order.getOrderStatus())) {
+            return new OrderResult(false, "Không thể hủy đơn hàng đã hoàn tất giao hàng!", order);
+        }
+        if ("DA_HUY".equalsIgnoreCase(order.getOrderStatus())) {
+            return new OrderResult(false, "Đơn hàng này đã bị hủy trước đó!", order);
         }
 
         String cleanReason = (reason != null && !reason.trim().isEmpty())
                 ? reason.trim()
-                : (isAdmin ? "Quản trị viên hủy đơn hàng" : "Khách hàng yêu cầu hủy đơn hàng");
+                : "Quản trị viên hủy đơn hàng";
+        boolean refundOnline = isPaidOnlineOrder(order);
+        String targetRefundStatus = refundOnline ? "REFUNDED" : "NONE";
+        double targetRefundAmount = refundOnline ? order.getTotalAmount() : 0;
+        String targetPayStatus = refundOnline ? "REFUNDED" : order.getPaymentStatus();
+        String newCancelReqStatus = "PENDING".equalsIgnoreCase(order.getCancelRequestStatus()) ? "APPROVED" : order.getCancelRequestStatus();
+        String refundTimeStr = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
 
-        // 2. Cập nhật trạng thái đơn và hoàn trả tồn kho trong một transaction
-        boolean updated = false;
         try (Connection conn = DBContext.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                String sql = "UPDATE don_hang SET order_status = 'DA_HUY', cancel_reason = ? WHERE order_code = ? AND order_status != 'DA_HUY'";
+                String sql = "UPDATE don_hang SET order_status = 'DA_HUY', cancel_reason = ?, cancel_request_status = ?, "
+                        + "cancel_admin_note = IF(? = 'APPROVED', ?, cancel_admin_note), "
+                        + "payment_status = ?, refund_status = ?, refund_amount = ?, "
+                        + "refund_at = IF(? = 'REFUNDED', NOW(), refund_at) "
+                        + "WHERE order_code = ? AND order_status != 'DA_HUY'";
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
                     ps.setString(1, cleanReason);
-                    ps.setString(2, orderCode.trim());
+                    ps.setString(2, newCancelReqStatus);
+                    ps.setString(3, newCancelReqStatus);
+                    ps.setString(4, cleanReason);
+                    ps.setString(5, targetPayStatus);
+                    ps.setString(6, targetRefundStatus);
+                    ps.setDouble(7, targetRefundAmount);
+                    ps.setString(8, targetRefundStatus);
+                    ps.setString(9, orderCode.trim());
                     int rows = ps.executeUpdate();
                     if (rows > 0) {
-                        updated = true;
-                        // Hoàn trả số lượng tồn kho nguyên tử (chỉ hoàn trả 1 lần duy nhất)
-                        List<OrderItem> items = order.getItems();
-                        if (items != null && !items.isEmpty()) {
-                            String sqlBooks = "UPDATE books SET stock = stock + ? WHERE id = ?";
-                            String sqlKho = "UPDATE kho SET quantity = quantity + ?, status = 'CON_HANG' WHERE book_id = ?";
-                            try (PreparedStatement psBooks = conn.prepareStatement(sqlBooks);
-                                 PreparedStatement psKho = conn.prepareStatement(sqlKho)) {
-                                for (OrderItem item : items) {
-                                    psBooks.setInt(1, item.getQuantity());
-                                    psBooks.setInt(2, item.getBookId());
-                                    psBooks.executeUpdate();
-
-                                    psKho.setInt(1, item.getQuantity());
-                                    psKho.setInt(2, item.getBookId());
-                                    psKho.executeUpdate();
-                                }
+                        if ("PENDING".equalsIgnoreCase(order.getCancelRequestStatus())) {
+                            try (PreparedStatement psReq = conn.prepareStatement("UPDATE yeu_cau_huy_don SET status = 'APPROVED', admin_note = ?, processed_by = ?, refund_status = ?, refund_amount = ?, processed_at = NOW() WHERE order_code = ? AND status = 'PENDING'")) {
+                                psReq.setString(1, cleanReason);
+                                psReq.setString(2, username != null ? username : "admin");
+                                psReq.setString(3, targetRefundStatus);
+                                psReq.setDouble(4, targetRefundAmount);
+                                psReq.setString(5, orderCode.trim());
+                                psReq.executeUpdate();
                             }
                         }
+                        restoreOrderInventoryInTx(conn, order);
                     } else {
                         conn.rollback();
                         return new OrderResult(false, "Không thể hủy đơn hàng ở trạng thái hiện tại.", order);
@@ -4220,48 +4686,35 @@ public class DataStore {
             } finally {
                 conn.setAutoCommit(true);
             }
-        } catch (SQLException ignored) {}
-
-        // 3. Đồng bộ lại trong bộ nhớ
-        order.setOrderStatus("DA_HUY");
-        order.setCancelReason(cleanReason);
-
-        if (order.getItems() != null) {
-            for (OrderItem it : order.getItems()) {
-                for (Book b : memoryBooks) {
-                    if (b.getId() == it.getBookId()) {
-                        b.setStock(b.getStock() + it.getQuantity());
-                        break;
-                    }
-                }
-            }
+        } catch (SQLException e) {
+            return new OrderResult(false, "Lỗi cơ sở dữ liệu khi hủy đơn hàng: " + e.getMessage(), order);
         }
 
+        order.setOrderStatus("DA_HUY");
+        order.setCancelReason(cleanReason);
+        order.setCancelRequestStatus(newCancelReqStatus);
+        order.setPaymentStatus(targetPayStatus);
+        order.setRefundStatus(targetRefundStatus);
+        order.setRefundAmount(targetRefundAmount);
+        if (refundOnline) order.setRefundAt(refundTimeStr);
+
+        restoreOrderInventoryInMemory(order);
         for (Order mo : memoryOrders) {
             if (orderCode.trim().equalsIgnoreCase(mo.getOrderCode())) {
                 mo.setOrderStatus("DA_HUY");
                 mo.setCancelReason(cleanReason);
+                mo.setCancelRequestStatus(newCancelReqStatus);
+                mo.setPaymentStatus(targetPayStatus);
+                mo.setRefundStatus(targetRefundStatus);
+                mo.setRefundAmount(targetRefundAmount);
+                if (refundOnline) mo.setRefundAt(refundTimeStr);
                 break;
             }
         }
 
-        // 4. Nếu khách hàng yêu cầu hủy đơn -> Tạo thông báo Admin
-        if (!isAdmin && updated) {
-            try {
-                String customerName = (order.getRecipientName() != null && !order.getRecipientName().trim().isEmpty())
-                        ? order.getRecipientName()
-                        : (username != null ? username : order.getUsername());
-                String title = "Yêu cầu hủy đơn hàng #" + orderCode;
-                String message = "Khách hàng " + customerName + " vừa yêu cầu hủy đơn hàng #" + orderCode + ". Lý do: " + cleanReason;
-                createAdminNotification(title, message, "ORDER_CANCEL", orderCode, "/admin/orders?orderCode=" + orderCode);
-            } catch (Exception e) {
-                System.err.println("⚠️ Lỗi tạo thông báo hủy đơn: " + e.getMessage());
-            }
-        }
-
-        String successMsg = isAdmin
-                ? "Hủy đơn hàng #" + orderCode + " thành công và đã hoàn trả tồn kho!"
-                : "Đơn hàng đã được hủy thành công.";
+        String successMsg = refundOnline
+                ? "Hủy đơn hàng #" + orderCode + " thành công, đã hoàn trả tồn kho và hoàn tiền " + order.getFormattedRefundAmount() + "!"
+                : "Hủy đơn hàng #" + orderCode + " thành công và đã hoàn trả tồn kho!";
         return new OrderResult(true, successMsg, order);
     }
 
@@ -5713,16 +6166,20 @@ public class DataStore {
                 + "order_id INT DEFAULT NULL, "
                 + "rating INT NOT NULL, "
                 + "content TEXT NOT NULL, "
+                + "images TEXT DEFAULT NULL, "
                 + "status VARCHAR(20) DEFAULT 'HIEN_THI', "
                 + "block_reason VARCHAR(255) DEFAULT NULL, "
                 + "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
                 + "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, "
+                + "UNIQUE KEY uq_danh_gia_user_book (username, book_id), "
                 + "FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE, "
                 + "FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
         try (Connection conn = DBContext.getConnection();
              Statement stmt = conn.createStatement()) {
             stmt.executeUpdate(sqlCreate);
+            try { stmt.executeUpdate("ALTER TABLE danh_gia ADD COLUMN images TEXT DEFAULT NULL AFTER content"); } catch (SQLException ignored) {}
+            try { stmt.executeUpdate("ALTER TABLE danh_gia ADD UNIQUE KEY uq_danh_gia_user_book (username, book_id)"); } catch (SQLException ignored) {}
 
             try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM danh_gia")) {
                 if (rs.next() && rs.getInt(1) == 0) {
@@ -5835,6 +6292,7 @@ public class DataStore {
                     r.setOrderId((Integer) rs.getObject("order_id"));
                     r.setRating(rs.getInt("rating"));
                     r.setContent(rs.getString("content"));
+                    r.setImagesFromDb(rs.getString("images"));
                     r.setStatus(rs.getString("status"));
                     r.setBlockReason(rs.getString("block_reason"));
                     r.setCreatedAt(rs.getTimestamp("created_at"));
@@ -5851,11 +6309,39 @@ public class DataStore {
         return null;
     }
 
+    /**
+     * Lấy tập các bookId mà khách hàng đã gửi đánh giá hợp lệ (không bị chặn)
+     * Mỗi khách hàng chỉ được đánh giá 1 lần cho mỗi sản phẩm.
+     */
+    public static Set<Integer> getReviewedBookIdsByUser(String username) {
+        Set<Integer> bookIds = new HashSet<>();
+        if (username == null || username.trim().isEmpty()) return bookIds;
+
+        String sql = "SELECT book_id FROM danh_gia WHERE LOWER(username) = ? AND (status IS NULL OR status != 'DA_CHAN')";
+        try (Connection conn = DBContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username.trim().toLowerCase());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    bookIds.add(rs.getInt("book_id"));
+                }
+            }
+        } catch (SQLException e) {
+            for (Review r : memoryReviews) {
+                if (username.equalsIgnoreCase(r.getUsername()) && !"DA_CHAN".equalsIgnoreCase(r.getStatus())) {
+                    bookIds.add(r.getBookId());
+                }
+            }
+        }
+        return bookIds;
+    }
+
     public static boolean saveReview(Review review) {
         if (review == null) return false;
 
-        String checkExistSql = "SELECT id FROM danh_gia WHERE LOWER(username) = ? AND book_id = ?";
+        String checkExistSql = "SELECT id, status FROM danh_gia WHERE LOWER(username) = ? AND book_id = ?";
         Integer existingId = null;
+        String existingStatus = null;
 
         try (Connection conn = DBContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(checkExistSql)) {
@@ -5864,26 +6350,41 @@ public class DataStore {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     existingId = rs.getInt("id");
+                    existingStatus = rs.getString("status");
                 }
             }
         } catch (SQLException ignored) {}
 
+        // Nếu đã tồn tại đánh giá hợp lệ (không phải DA_CHAN), từ chối ghi đè hoặc đánh giá lần 2
+        if (existingId != null && !"DA_CHAN".equalsIgnoreCase(existingStatus)) {
+            return false;
+        }
+        if (existingId == null) {
+            for (Review mr : memoryReviews) {
+                if (mr.getUsername() != null && mr.getUsername().equalsIgnoreCase(review.getUsername())
+                        && mr.getBookId() == review.getBookId() && !"DA_CHAN".equalsIgnoreCase(mr.getStatus())) {
+                    return false;
+                }
+            }
+        }
+
         if (existingId != null) {
             review.setId(existingId);
-            String updateSql = "UPDATE danh_gia SET rating = ?, content = ?, status = ?, block_reason = ?, updated_at = NOW() WHERE id = ?";
+            String updateSql = "UPDATE danh_gia SET rating = ?, content = ?, images = ?, status = ?, block_reason = ?, updated_at = NOW() WHERE id = ?";
             try (Connection conn = DBContext.getConnection();
                  PreparedStatement ps = conn.prepareStatement(updateSql)) {
                 ps.setInt(1, review.getRating());
                 ps.setString(2, review.getContent());
-                ps.setString(3, review.getStatus());
-                ps.setString(4, review.getBlockReason());
-                ps.setInt(5, existingId);
+                ps.setString(3, review.getImagesForDb());
+                ps.setString(4, review.getStatus());
+                ps.setString(5, review.getBlockReason());
+                ps.setInt(6, existingId);
                 ps.executeUpdate();
             } catch (SQLException e) {
                 System.err.println("⚠️ MySQL updateReview error: " + e.getMessage());
             }
         } else {
-            String insertSql = "INSERT INTO danh_gia (username, book_id, order_id, rating, content, status, block_reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())";
+            String insertSql = "INSERT INTO danh_gia (username, book_id, order_id, rating, content, images, status, block_reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())";
             try (Connection conn = DBContext.getConnection();
                  PreparedStatement ps = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
                 ps.setString(1, review.getUsername().trim().toLowerCase());
@@ -5895,8 +6396,9 @@ public class DataStore {
                 }
                 ps.setInt(4, review.getRating());
                 ps.setString(5, review.getContent());
-                ps.setString(6, review.getStatus());
-                ps.setString(7, review.getBlockReason());
+                ps.setString(6, review.getImagesForDb());
+                ps.setString(7, review.getStatus());
+                ps.setString(8, review.getBlockReason());
                 ps.executeUpdate();
                 try (ResultSet rs = ps.getGeneratedKeys()) {
                     if (rs.next()) {
@@ -5905,6 +6407,7 @@ public class DataStore {
                 }
             } catch (SQLException e) {
                 System.err.println("⚠️ MySQL saveReview error: " + e.getMessage());
+                return false;
             }
         }
 
@@ -6015,6 +6518,7 @@ public class DataStore {
                     r.setOrderId((Integer) rs.getObject("order_id"));
                     r.setRating(rs.getInt("rating"));
                     r.setContent(rs.getString("content"));
+                    r.setImagesFromDb(rs.getString("images"));
                     r.setStatus(rs.getString("status"));
                     r.setBlockReason(rs.getString("block_reason"));
                     r.setCreatedAt(rs.getTimestamp("created_at"));
@@ -6072,6 +6576,7 @@ public class DataStore {
                     r.setOrderId((Integer) rs.getObject("order_id"));
                     r.setRating(rs.getInt("rating"));
                     r.setContent(rs.getString("content"));
+                    r.setImagesFromDb(rs.getString("images"));
                     r.setStatus(rs.getString("status"));
                     r.setBlockReason(rs.getString("block_reason"));
                     r.setCreatedAt(rs.getTimestamp("created_at"));
