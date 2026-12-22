@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -240,6 +240,7 @@
         .status-handover { background: #dbeafe; color: #1d4ed8; }
         .status-shipping { background: #ede9fe; color: #6d28d9; }
         .status-delivered { background: #dcfce7; color: #15803d; }
+        .status-returned { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
         .status-cancelled { background: #fee2e2; color: #b91c1c; }
         .cancel-req-pill {
             display: inline-flex;
@@ -666,6 +667,13 @@
                         </div>
                         <div class="stat-mini-icon" style="background:#ffedd5; color:#ea580c;"><i class="fas fa-user-clock"></i></div>
                     </div>
+                    <div class="stat-mini-card" id="cardReturnPending" onclick="filterByStatCard('RETURN_PENDING')">
+                        <div>
+                            <div class="stat-mini-title">Chờ duyệt hoàn</div>
+                            <div class="stat-mini-value" id="statReturnPending" style="color:#c2410c;">--</div>
+                        </div>
+                        <div class="stat-mini-icon" style="background:#fef3c7; color:#d97706;"><i class="fas fa-rotate-left"></i></div>
+                    </div>
                 </div>
 
                 <!-- 2. SEARCH & FILTER TOOLBAR -->
@@ -678,12 +686,14 @@
                     <select id="statusFilter" class="filter-select" onchange="applyFilters()">
                         <option value="ALL">-- Tất cả trạng thái --</option>
                         <option value="CANCEL_PENDING">Yêu cầu hủy chờ duyệt</option>
+                        <option value="RETURN_PENDING">Yêu cầu hoàn hàng chờ duyệt</option>
                         <option value="CHO_XAC_NHAN">Chờ xác nhận</option>
                         <option value="DANG_XU_LY">Đang xử lý</option>
                         <option value="DANG_CHUAN_BI">Đang chuẩn bị hàng</option>
                         <option value="DA_BAN_GIAO">Đã bàn giao vận chuyển</option>
                         <option value="DANG_GIAO">Đang giao hàng</option>
                         <option value="HOAN_THANH">Giao thành công (Hoàn thành)</option>
+                        <option value="DA_HOAN_HANG">Đã hoàn hàng</option>
                         <option value="DA_HUY">Đã hủy</option>
                     </select>
 
@@ -839,6 +849,55 @@
         </div>
     </div>
 
+    <!-- 5C. MODAL ADMIN DUYỆT / TỪ CHỐI YÊU CẦU HOÀN HÀNG -->
+    <div class="modal-overlay" id="returnDecisionModal" style="z-index: 10003;">
+        <div class="modal-card" style="max-width: 560px;">
+            <div class="modal-header" id="returnDecisionHeader" style="background: #fffbeb; border-color: #fde68a;">
+                <h3 id="returnDecisionTitle" style="color: #92400e;"><i class="fas fa-rotate-left"></i> Xử Lý Yêu Cầu Hoàn Hàng</h3>
+                <button type="button" class="modal-close" onclick="closeReturnDecisionModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-top: 0; color: #334155; font-size: 14px;">
+                    Đơn hàng <strong id="retModalOrderCode" style="color:#2563eb; font-family:monospace;"></strong>
+                    — Hình thức: <strong id="retModalReturnType" style="color:#b45309;"></strong>
+                </p>
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 12px; font-size: 13px; color: #334155;">
+                    <div style="font-weight: 700; color: #0f172a; margin-bottom: 4px;"><i class="fas fa-comment-dots"></i> Lý do khách hàng yêu cầu hoàn hàng:</div>
+                    <div id="retModalReason" style="font-style: italic; color: #475569;">--</div>
+                    <div id="retModalRefundInfoRow" style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed #cbd5e1;"></div>
+                    <div id="retModalEvidenceRow" style="margin-top: 8px; display: none;"></div>
+                </div>
+                <div id="retModalApproveInfo" style="display: none; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 12px;">
+                    <div id="retModalApproveDesc"></div>
+                    <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-weight:600; cursor:pointer; color:#0f172a;">
+                        <input type="checkbox" id="retModalRestoreStock" checked style="width:16px; height:16px; accent-color:#16a34a;">
+                        <span>Hoàn trả số lượng sách trong đơn về tồn kho (chọn nếu sách hoàn còn nguyên vẹn)</span>
+                    </label>
+                </div>
+                <div id="retModalRejectPresetWrap" style="display: none; margin-bottom: 12px;">
+                    <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">Chọn nhanh lý do từ chối:</label>
+                    <select id="retRejectPreset" class="filter-select" style="width: 100%;" onchange="onRetRejectPresetChange(this.value)">
+                        <option value="">-- Chọn lý do từ chối --</option>
+                        <option value="Ảnh minh chứng không thể hiện lỗi sản phẩm hoặc sách đã qua sử dụng">Ảnh minh chứng không thể hiện lỗi hoặc sách đã qua sử dụng</option>
+                        <option value="Sản phẩm bị hư hỏng do lỗi bảo quản từ phía người mua sau khi nhận hàng">Sản phẩm hư hỏng do bảo quản từ phía khách hàng</option>
+                        <option value="Đơn hàng không đáp ứng điều kiện đổi trả theo quy định của Bookora">Không đáp ứng điều kiện đổi trả của Bookora</option>
+                        <option value="Khác">Lý do khác (nhập bên dưới)</option>
+                    </select>
+                </div>
+                <div>
+                    <label id="retDecisionNoteLabel" style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">Ghi chú / Lý do phản hồi cho khách hàng:</label>
+                    <textarea id="retDecisionAdminNote" rows="3" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; box-sizing: border-box;" placeholder="Nhập phản hồi gửi tới khách hàng..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content: flex-end; gap: 8px;">
+                <button type="button" class="btn-action btn-outline" onclick="closeReturnDecisionModal()">Đóng</button>
+                <button type="button" class="btn-action btn-success" id="btnSubmitReturnDecision" onclick="submitReturnDecision()">
+                    <i class="fas fa-check"></i> Xác Nhận
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- 6. MODAL XÁC NHẬN CHUYỂN TRẠNG THÁI / THAO TÁC ĐƠN HÀNG (CUSTOM POP-UP) -->
     <div class="modal-overlay" id="statusConfirmModal" style="z-index: 10001;">
         <div class="modal-card" style="max-width: 480px; overflow: hidden; border-radius: 18px; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);">
@@ -971,6 +1030,8 @@
                         document.getElementById('statCancelled').textContent = all.filter(o => o.orderStatus === 'DA_HUY').length;
                         const cpEl = document.getElementById('statCancelPending');
                         if (cpEl) cpEl.textContent = all.filter(o => (o.cancelRequestStatus || '').toUpperCase() === 'PENDING').length;
+                        const rpEl = document.getElementById('statReturnPending');
+                        if (rpEl) rpEl.textContent = all.filter(o => (o.returnRequestStatus || '').toUpperCase() === 'PENDING').length;
                     }
                 }
             } catch (e) {
@@ -997,6 +1058,7 @@
                 adminOrdersMap[o.orderCode] = o;
                 const st = (o.orderStatus || '').toUpperCase();
                 const reqSt = (o.cancelRequestStatus || 'NONE').toUpperCase();
+                const retSt = (o.returnRequestStatus || 'NONE').toUpperCase();
                 let statusBadge = '';
                 if (st === 'CHO_XAC_NHAN') {
                     statusBadge = `<span class="status-badge status-pending"><i class="fas fa-hourglass-half"></i> Chờ xác nhận</span>`;
@@ -1010,6 +1072,8 @@
                     statusBadge = `<span class="status-badge status-shipping"><i class="fas fa-truck-fast"></i> Đang giao</span>`;
                 } else if (st === 'HOAN_THANH' || st === 'DA_GIAO') {
                     statusBadge = `<span class="status-badge status-delivered"><i class="fas fa-check-double"></i> Đã giao</span>`;
+                } else if (st === 'DA_HOAN_HANG') {
+                    statusBadge = `<span class="status-badge status-returned"><i class="fas fa-rotate-left"></i> Đã hoàn hàng</span>`;
                 } else if (st === 'DA_HUY') {
                     statusBadge = `<span class="status-badge status-cancelled"><i class="fas fa-ban"></i> Đã hủy</span>`;
                 } else {
@@ -1017,10 +1081,23 @@
                 }
 
                 let cancelReqPill = '';
-                if (st !== 'DA_HUY' && reqSt === 'PENDING') {
+                if (st !== 'DA_HOAN_HANG' && retSt === 'PENDING') {
+                    actionBtns += `
+                        <button type="button" class="btn-action btn-success btn-sm" onclick="openReturnDecisionModal('${escHtml(o.orderCode)}', 'APPROVE')" title="Chấp nhận yêu cầu hoàn hàng">
+                            <i class="fas fa-check"></i> Duyệt hoàn
+                        </button>
+                        <button type="button" class="btn-action btn-warning btn-sm" onclick="openReturnDecisionModal('${escHtml(o.orderCode)}', 'REJECT')" title="Từ chối yêu cầu hoàn hàng">
+                            <i class="fas fa-xmark"></i> Từ chối
+                        </button>
+                    `;
+                } else if (st !== 'DA_HUY' && reqSt === 'PENDING') {
                     cancelReqPill = `<div class="cancel-req-pill cancel-req-pending"><i class="fas fa-user-clock"></i> Chờ duyệt hủy</div>`;
                 } else if (st !== 'DA_HUY' && reqSt === 'REJECTED') {
                     cancelReqPill = `<div class="cancel-req-pill cancel-req-rejected"><i class="fas fa-times-circle"></i> Đã từ chối hủy</div>`;
+                } else if (st !== 'DA_HOAN_HANG' && retSt === 'PENDING') {
+                    cancelReqPill = `<div class="cancel-req-pill cancel-req-pending"><i class="fas fa-rotate-left"></i> Chờ duyệt hoàn hàng</div>`;
+                } else if (st !== 'DA_HOAN_HANG' && retSt === 'REJECTED') {
+                    cancelReqPill = `<div class="cancel-req-pill cancel-req-rejected"><i class="fas fa-times-circle"></i> Đã từ chối hoàn hàng</div>`;
                 }
 
                 // Payment badge
@@ -1044,7 +1121,16 @@
                     </button>
                 `;
 
-                if (st !== 'DA_HUY' && reqSt === 'PENDING') {
+                if (st !== 'DA_HOAN_HANG' && retSt === 'PENDING') {
+                    actionBtns += `
+                        <button type="button" class="btn-action btn-success btn-sm" onclick="openReturnDecisionModal('${escHtml(o.orderCode)}', 'APPROVE')" title="Chấp nhận yêu cầu hoàn hàng">
+                            <i class="fas fa-check"></i> Duyệt hoàn
+                        </button>
+                        <button type="button" class="btn-action btn-warning btn-sm" onclick="openReturnDecisionModal('${escHtml(o.orderCode)}', 'REJECT')" title="Từ chối yêu cầu hoàn hàng">
+                            <i class="fas fa-xmark"></i> Từ chối
+                        </button>
+                    `;
+                } else if (st !== 'DA_HUY' && reqSt === 'PENDING') {
                     actionBtns += `
                         <button type="button" class="btn-action btn-danger btn-sm" onclick="openCancelDecisionModal('${escHtml(o.orderCode)}', 'APPROVE')" title="Chấp nhận yêu cầu hủy của khách">
                             <i class="fas fa-check"></i> Duyệt hủy
@@ -1190,6 +1276,7 @@
             else if (status === 'HOAN_THANH') document.getElementById('cardDelivered').classList.add('active');
             else if (status === 'DA_HUY') document.getElementById('cardCancelled').classList.add('active');
             else if (status === 'CANCEL_PENDING' && document.getElementById('cardCancelPending')) document.getElementById('cardCancelPending').classList.add('active');
+            else if (status === 'RETURN_PENDING' && document.getElementById('cardReturnPending')) document.getElementById('cardReturnPending').classList.add('active');
 
             document.getElementById('statusFilter').value = status;
             applyFilters();
@@ -1240,8 +1327,43 @@
             adminOrdersMap[order.orderCode] = order;
             const st = (order.orderStatus || '').toUpperCase();
             const reqSt = (order.cancelRequestStatus || 'NONE').toUpperCase();
+            const retSt = (order.returnRequestStatus || 'NONE').toUpperCase();
             let cancelBannerHtml = '';
-            if (st === 'DA_HUY') {
+            const buildReturnImgsHtml = (imgStr) => {
+                if (!imgStr) return '';
+                const urls = String(imgStr).split(',').map(s => s.trim()).filter(Boolean);
+                if (!urls.length) return '';
+                return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">` +
+                    urls.map(u => `<a href="${escHtml(u)}" target="_blank"><img src="${escHtml(u)}" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;"></a>`).join('') +
+                    `</div>`;
+            };
+            if (st === 'DA_HOAN_HANG') {
+                const resText = (order.returnType === 'EXCHANGE')
+                    ? 'Đã chấp nhận đổi sản phẩm mới 1-1'
+                    : 'Đã hoàn tiền: ' + escHtml(order.formattedRefundAmount || order.formattedTotal);
+                cancelBannerHtml = `
+                    <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:14px 16px; border-radius:10px; margin-bottom:18px;">
+                        <strong style="display:block; font-size:14px; margin-bottom:4px;"><i class="fas fa-rotate-left"></i> ĐƠN HÀNG ĐÃ HOÀN HÀNG</strong>
+                        <div style="font-size:13px;">Lý do: <em>${escHtml(order.returnReason || '')}</em></div>
+                        ${order.returnRefundInfo ? `<div style="font-size:12.5px;margin-top:4px;">Thông tin nhận hoàn: <strong>${escHtml(order.returnRefundInfo)}</strong></div>` : ''}
+                        ${order.returnAdminNote ? `<div style="font-size:12.5px;margin-top:4px;">Phản hồi Admin: <strong>${escHtml(order.returnAdminNote)}</strong></div>` : ''}
+                        <div style="margin-top:6px;color:#047857;font-weight:700;font-size:13px;"><i class="fas fa-circle-check"></i> ${resText}</div>
+                        ${buildReturnImgsHtml(order.returnImages)}
+                    </div>`;
+            } else if (retSt === 'PENDING') {
+                cancelBannerHtml = `
+                    <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:14px 16px; border-radius:10px; margin-bottom:18px;">
+                        <strong style="display:block; font-size:14px; margin-bottom:4px;"><i class="fas fa-rotate-left"></i> KHÁCH HÀNG ĐANG YÊU CẦU HOÀN HÀNG (${order.returnType === 'EXCHANGE' ? 'ĐỔI SÁCH MỚI' : 'TRẢ HÀNG & HOÀN TIỀN'})</strong>
+                        <div style="font-size:13px;">Lý do khách chọn: <em>${escHtml(order.returnReason || '')}</em></div>
+                        ${order.returnRefundInfo ? `<div style="font-size:12.5px;margin-top:4px;">Thông tin nhận hoàn: <strong>${escHtml(order.returnRefundInfo)}</strong></div>` : ''}
+                        ${buildReturnImgsHtml(order.returnImages)}
+                    </div>`;
+            } else if (retSt === 'REJECTED') {
+                cancelBannerHtml = `
+                    <div style="background:#fff1f2; border:1px solid #fecdd3; color:#be123c; padding:12px 16px; border-radius:10px; margin-bottom:18px; font-size:13px;">
+                        <strong><i class="fas fa-circle-xmark"></i> Yêu cầu hoàn hàng đã bị từ chối:</strong> ${escHtml(order.returnAdminNote || '')}
+                    </div>`;
+            } else if (st === 'DA_HUY') {
                 const refundLine = ((order.refundStatus || '').toUpperCase() === 'REFUNDED')
                     ? `<div style="margin-top:6px; color:#047857; font-weight:600;"><i class="fas fa-rotate-left"></i> Đã hoàn tiền trực tuyến: ${escHtml(order.formattedRefundAmount || order.formattedTotal)}</div>`
                     : '';
@@ -1287,6 +1409,8 @@
                 statusBadge = `<span class="status-badge status-shipping"><i class="fas fa-truck-fast"></i> Đang giao</span>`;
             } else if (st === 'HOAN_THANH' || st === 'DA_GIAO') {
                 statusBadge = `<span class="status-badge status-delivered"><i class="fas fa-check-double"></i> Đã giao (Hoàn thành)</span>`;
+            } else if (st === 'DA_HOAN_HANG') {
+                statusBadge = `<span class="status-badge status-returned"><i class="fas fa-rotate-left"></i> Đã hoàn hàng</span>`;
             } else if (st === 'DA_HUY') {
                 statusBadge = `<span class="status-badge status-cancelled"><i class="fas fa-ban"></i> Đã hủy</span>`;
             }
@@ -1373,7 +1497,16 @@
             let footerBtns = `<button type="button" class="btn-action btn-outline" onclick="closeOrderDetailModal()">Đóng cửa sổ</button>`;
             let rightBtns = '';
 
-            if (st !== 'DA_HUY' && reqSt === 'PENDING') {
+            if (st !== 'DA_HOAN_HANG' && retSt === 'PENDING') {
+                rightBtns = `
+                    <button type="button" class="btn-action btn-warning" onclick="closeOrderDetailModal(); openReturnDecisionModal('${escHtml(order.orderCode)}', 'REJECT')">
+                        <i class="fas fa-xmark"></i> Từ chối hoàn hàng
+                    </button>
+                    <button type="button" class="btn-action btn-success" onclick="closeOrderDetailModal(); openReturnDecisionModal('${escHtml(order.orderCode)}', 'APPROVE')">
+                        <i class="fas fa-check"></i> Chấp nhận hoàn hàng
+                    </button>
+                `;
+            } else if (st !== 'DA_HUY' && reqSt === 'PENDING') {
                 rightBtns = `
                     <button type="button" class="btn-action btn-warning" onclick="closeOrderDetailModal(); openCancelDecisionModal('${escHtml(order.orderCode)}', 'REJECT')">
                         <i class="fas fa-xmark"></i> Từ chối yêu cầu hủy
@@ -1808,6 +1941,130 @@
             } catch (err) {
                 console.error(err);
                 showToast('Lỗi kết nối khi xử lý yêu cầu hủy đơn.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+
+        // 7C. Admin xử lý Chấp nhận / Từ chối yêu cầu hoàn hàng từ khách
+        let currentReturnDecisionType = 'APPROVE';
+        function openReturnDecisionModal(orderCode, decisionType) {
+            currentTargetOrderCode = orderCode;
+            currentReturnDecisionType = decisionType === 'REJECT' ? 'REJECT' : 'APPROVE';
+            const ord = adminOrdersMap[orderCode] || {};
+
+            document.getElementById('retModalOrderCode').textContent = '#' + orderCode;
+            const isEx = (ord.returnType || '').toUpperCase() === 'EXCHANGE';
+            document.getElementById('retModalReturnType').textContent = isEx ? 'Đổi sản phẩm mới 1-1' : 'Trả hàng & Hoàn tiền';
+            document.getElementById('retModalReason').textContent = ord.returnReason || 'Khách hàng yêu cầu hoàn hàng';
+            document.getElementById('retModalRefundInfoRow').innerHTML = ord.returnRefundInfo
+                ? `<strong>Thông tin nhận hoàn / đổi:</strong> ${escHtml(ord.returnRefundInfo)}`
+                : '';
+
+            const evRow = document.getElementById('retModalEvidenceRow');
+            const evImgs = (ord.returnImages || '').split(',').map(s => s.trim()).filter(Boolean);
+            if (evImgs.length > 0) {
+                evRow.style.display = 'flex';
+                evRow.style.gap = '8px';
+                evRow.style.flexWrap = 'wrap';
+                evRow.innerHTML = evImgs.map(u => `<a href="${escHtml(u)}" target="_blank"><img src="${escHtml(u)}" style="width:62px;height:62px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;"></a>`).join('');
+            } else {
+                evRow.style.display = 'none';
+                evRow.innerHTML = '';
+            }
+
+            document.getElementById('retDecisionAdminNote').value = '';
+            document.getElementById('retRejectPreset').value = '';
+
+            const header = document.getElementById('returnDecisionHeader');
+            const title = document.getElementById('returnDecisionTitle');
+            const approveInfo = document.getElementById('retModalApproveInfo');
+            const approveDesc = document.getElementById('retModalApproveDesc');
+            const rejectWrap = document.getElementById('retModalRejectPresetWrap');
+            const noteLabel = document.getElementById('retDecisionNoteLabel');
+            const btn = document.getElementById('btnSubmitReturnDecision');
+
+            if (currentReturnDecisionType === 'APPROVE') {
+                header.style.background = '#ecfdf5';
+                header.style.borderColor = '#a7f3d0';
+                title.style.color = '#065f46';
+                title.innerHTML = '<i class="fas fa-check-circle"></i> Chấp Nhận Yêu Cầu Hoàn Hàng';
+                approveInfo.style.display = 'block';
+                approveDesc.innerHTML = isEx
+                    ? 'Đơn hàng chuyển sang <strong>Đã hoàn hàng (Đổi sản phẩm mới)</strong>.'
+                    : `Đơn hàng chuyển sang <strong>Đã hoàn hàng</strong> và ghi nhận <strong>hoàn tiền ${escHtml(ord.formattedTotal || '')}</strong> cho khách hàng.`;
+                document.getElementById('retModalRestoreStock').checked = true;
+                rejectWrap.style.display = 'none';
+                noteLabel.innerHTML = 'Ghi chú phản hồi cho khách hàng (tùy chọn):';
+                btn.className = 'btn-action btn-success';
+                btn.innerHTML = '<i class="fas fa-check"></i> Chấp Nhận Hoàn Hàng';
+            } else {
+                header.style.background = '#fffbeb';
+                header.style.borderColor = '#fde68a';
+                title.style.color = '#92400e';
+                title.innerHTML = '<i class="fas fa-xmark-circle"></i> Từ Chối Yêu Cầu Hoàn Hàng';
+                approveInfo.style.display = 'none';
+                rejectWrap.style.display = 'block';
+                noteLabel.innerHTML = 'Lý do từ chối gửi tới khách hàng <span style="color:red;">*</span>:';
+                btn.className = 'btn-action btn-warning';
+                btn.innerHTML = '<i class="fas fa-paper-plane"></i> Xác Nhận Từ Chối';
+            }
+
+            document.getElementById('returnDecisionModal').classList.add('active');
+        }
+
+        function closeReturnDecisionModal() {
+            document.getElementById('returnDecisionModal').classList.remove('active');
+        }
+
+        function onRetRejectPresetChange(val) {
+            const input = document.getElementById('retDecisionAdminNote');
+            if (val && val !== 'Khác') {
+                input.value = val;
+            } else if (val === 'Khác') {
+                input.value = '';
+                input.focus();
+            }
+        }
+
+        async function submitReturnDecision() {
+            const note = document.getElementById('retDecisionAdminNote').value.trim();
+            if (currentReturnDecisionType === 'REJECT' && !note) {
+                showToast('Vui lòng nhập lý do từ chối yêu cầu hoàn hàng!', 'error');
+                document.getElementById('retDecisionAdminNote').focus();
+                return;
+            }
+
+            const restoreStock = document.getElementById('retModalRestoreStock').checked;
+            const btn = document.getElementById('btnSubmitReturnDecision');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Đang xử lý...';
+
+            try {
+                const res = await fetch('/api/admin/orders/return-decision', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        orderCode: currentTargetOrderCode,
+                        decision: currentReturnDecisionType,
+                        adminNote: note,
+                        restoreStock: restoreStock
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    closeReturnDecisionModal();
+                    showToast(data.message || 'Đã xử lý yêu cầu hoàn hàng thành công!', 'success');
+                    loadOrders();
+                    loadStatsSummary();
+                } else {
+                    showToast(data.message || 'Không thể xử lý yêu cầu hoàn hàng.', 'error');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi kết nối khi xử lý yêu cầu hoàn hàng.', 'error');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = origHtml;

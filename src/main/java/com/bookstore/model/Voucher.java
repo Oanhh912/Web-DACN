@@ -227,4 +227,27 @@ public class Voucher {
         }
         return Math.round(discount);
     }
+
+    /**
+     * Tính toán số tiền giảm phí vận chuyển theo điều kiện giá trị đơn hàng (subtotal)
+     * và áp dụng mức giảm lên phí vận chuyển (shippingFee).
+     */
+    public double calculateShippingDiscount(double subtotal, double shippingFee) {
+        if (shippingFee <= 0 || validate(subtotal) != null) return 0;
+
+        double discount = 0;
+        if ("PERCENT".equalsIgnoreCase(discountType)) {
+            discount = shippingFee * (discountValue / 100.0);
+            if (maxDiscountAmount > 0 && discount > maxDiscountAmount) {
+                discount = maxDiscountAmount;
+            }
+        } else {
+            discount = discountValue;
+        }
+
+        if (discount > shippingFee) {
+            discount = shippingFee;
+        }
+        return Math.round(discount);
+    }
 }

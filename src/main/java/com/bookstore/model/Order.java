@@ -29,9 +29,16 @@ public class Order {
     private boolean handedOverCarrier;
     private String cancelRequestStatus = "NONE"; // NONE, PENDING, APPROVED, REJECTED
     private String cancelAdminNote = "";
-    private String refundStatus = "NONE";        // NONE, REFUNDED, PENDING_REFUND
+    private String refundStatus = "NONE";        // NONE, REFUNDED, PENDING_REFUND, EXCHANGED
     private double refundAmount = 0;
     private String refundAt = "";
+    private String returnRequestStatus = "NONE"; // NONE, PENDING, APPROVED, REJECTED
+    private String returnReason = "";
+    private String returnType = "REFUND";        // REFUND, EXCHANGE
+    private String returnRefundInfo = "";
+    private String returnImages = "";
+    private String returnAdminNote = "";
+    private String deliveredAt = "";
     private String transactionId;
     private String createdAt;
     private List<OrderItem> items = new ArrayList<>();
@@ -163,6 +170,35 @@ public class Order {
         return new DecimalFormat("###,###,### đ").format(refundAmount);
     }
 
+    public String getReturnRequestStatus() {
+        return (returnRequestStatus != null && !returnRequestStatus.trim().isEmpty())
+                ? returnRequestStatus.trim().toUpperCase()
+                : "NONE";
+    }
+    public void setReturnRequestStatus(String returnRequestStatus) { this.returnRequestStatus = returnRequestStatus; }
+
+    public String getReturnReason() { return returnReason != null ? returnReason : ""; }
+    public void setReturnReason(String returnReason) { this.returnReason = returnReason; }
+
+    public String getReturnType() {
+        return (returnType != null && !returnType.trim().isEmpty())
+                ? returnType.trim().toUpperCase()
+                : "REFUND";
+    }
+    public void setReturnType(String returnType) { this.returnType = returnType; }
+
+    public String getReturnRefundInfo() { return returnRefundInfo != null ? returnRefundInfo : ""; }
+    public void setReturnRefundInfo(String returnRefundInfo) { this.returnRefundInfo = returnRefundInfo; }
+
+    public String getReturnImages() { return returnImages != null ? returnImages : ""; }
+    public void setReturnImages(String returnImages) { this.returnImages = returnImages; }
+
+    public String getReturnAdminNote() { return returnAdminNote != null ? returnAdminNote : ""; }
+    public void setReturnAdminNote(String returnAdminNote) { this.returnAdminNote = returnAdminNote; }
+
+    public String getDeliveredAt() { return deliveredAt != null ? deliveredAt : ""; }
+    public void setDeliveredAt(String deliveredAt) { this.deliveredAt = deliveredAt; }
+
     public String getTransactionId() { return transactionId; }
     public void setTransactionId(String transactionId) { this.transactionId = transactionId; }
 
@@ -217,6 +253,8 @@ public class Order {
             case "HOAN_THANH":
             case "DA_GIAO":
                 return "<span class=\"badge-order status-completed\"><i class=\"fas fa-check-double\"></i> Hoàn thành</span>";
+            case "DA_HOAN_HANG":
+                return "<span class=\"badge-order status-returned\"><i class=\"fas fa-rotate-left\"></i> Đã hoàn hàng</span>";
             case "DA_HUY":
                 return "<span class=\"badge-order status-cancelled\"><i class=\"fas fa-ban\"></i> Đã hủy</span>";
             default:
@@ -235,6 +273,7 @@ public class Order {
         if ("DA_BAN_GIAO".equalsIgnoreCase(orderStatus)) return "Đã bàn giao vận chuyển";
         if ("DANG_GIAO".equalsIgnoreCase(orderStatus)) return "Đang giao hàng";
         if ("HOAN_THANH".equalsIgnoreCase(orderStatus) || "DA_GIAO".equalsIgnoreCase(orderStatus)) return "Đã giao thành công";
+        if ("DA_HOAN_HANG".equalsIgnoreCase(orderStatus)) return "Đã hoàn hàng";
         if ("DA_HUY".equalsIgnoreCase(orderStatus)) return "Đã hủy";
         return orderStatus != null ? orderStatus : "";
     }

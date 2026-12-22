@@ -115,12 +115,15 @@ public class BookstoreApp {
         server.createContext("/api/orders/detail", new ApiGetOrderDetailHandler());
         server.createContext("/api/orders/my-orders", new ApiMyOrdersHandler());
         server.createContext("/api/orders/cancel", new ApiCustomerOrderCancelHandler());
+        server.createContext("/api/orders/return", new ApiCustomerOrderReturnHandler());
+        server.createContext("/api/orders/return-upload-image", new ApiUploadReturnImageHandler());
         server.createContext("/api/admin/orders", new ApiAdminOrdersHandler());
         server.createContext("/api/admin/orders/detail", new ApiAdminOrderDetailHandler());
         server.createContext("/api/admin/orders/confirm", new ApiAdminOrderConfirmHandler());
         server.createContext("/api/admin/orders/update-status", new ApiAdminOrderStatusHandler());
         server.createContext("/api/admin/orders/cancel", new ApiAdminOrderCancelHandler());
         server.createContext("/api/admin/orders/cancel-decision", new ApiAdminOrderCancelDecisionHandler());
+        server.createContext("/api/admin/orders/return-decision", new ApiAdminOrderReturnDecisionHandler());
         server.createContext("/api/upload-avatar", new ApiUploadAvatarHandler());
 
         // API Đánh giá & Phản hồi Sách (Book Reviews & Rating)
@@ -1099,7 +1102,7 @@ public class BookstoreApp {
                 if (!"ACTIVE".equalsIgnoreCase(v.getStatusCode())) continue;
                 if (!firstVoucher) sb.append(",");
                 firstVoucher = false;
-                sb.append(String.format("{\"id\":%d,\"code\":%s,\"title\":%s,\"description\":%s,\"discountType\":%s,\"discountValue\":%.0f,\"minOrderAmount\":%.0f,\"maxOrderAmount\":%.0f,\"maxDiscountAmount\":%.0f,\"category\":%s,\"voucherType\":%s}",
+                sb.append(String.format("{\"id\":%d,\"code\":%s,\"title\":%s,\"description\":%s,\"discountType\":%s,\"discountValue\":%.0f,\"minOrderAmount\":%.0f,\"maxOrderAmount\":%.0f,\"maxDiscountAmount\":%.0f,\"startDate\":%s,\"endDate\":%s,\"usageLimit\":%d,\"usedCount\":%d,\"category\":%s,\"voucherType\":%s}",
                         v.getId(),
                         escapeJson(v.getCode()),
                         escapeJson(v.getTitle()),
@@ -1109,6 +1112,10 @@ public class BookstoreApp {
                         v.getMinOrderAmount(),
                         v.getMaxOrderAmount(),
                         v.getMaxDiscountAmount(),
+                        escapeJson(v.getStartDate() != null ? v.getStartDate() : ""),
+                        escapeJson(v.getEndDate() != null ? v.getEndDate() : ""),
+                        v.getUsageLimit(),
+                        v.getUsedCount(),
                         escapeJson(v.getVoucherType()),
                         escapeJson(v.getVoucherType())
                 ));
@@ -1256,9 +1263,7 @@ public class BookstoreApp {
 
         if (shipV != null && shipV.validate(subtotal) == null) {
             cd.shippingVoucher = shipV;
-            double sDisc = shipV.calculateDiscount(cd.baseShippingFee > 0 ? cd.baseShippingFee : 30000);
-            if (sDisc > cd.baseShippingFee) sDisc = cd.baseShippingFee;
-            cd.shippingDiscount = sDisc;
+            cd.shippingDiscount = shipV.calculateShippingDiscount(subtotal, cd.baseShippingFee);
         }
 
         cd.effectiveShippingFee = Math.max(0, cd.baseShippingFee - cd.shippingDiscount);
@@ -1332,8 +1337,7 @@ public class BookstoreApp {
                 double effectiveShippingFee = baseShippingFee;
 
                 if ("SHIPPING".equalsIgnoreCase(category)) {
-                    double shipDiscount = v.calculateDiscount(baseShippingFee > 0 ? baseShippingFee : 30000);
-                    if (shipDiscount > baseShippingFee) shipDiscount = baseShippingFee;
+                    double shipDiscount = v.calculateShippingDiscount(subtotal, baseShippingFee);
                     discountAmount = shipDiscount;
                     effectiveShippingFee = Math.max(0, baseShippingFee - shipDiscount);
                 } else {
@@ -1395,8 +1399,7 @@ public class BookstoreApp {
                     sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":" + escapeJson(err) + "}");
                     return;
                 }
-                shipDiscount = shipV.calculateDiscount(baseShippingFee > 0 ? baseShippingFee : 30000);
-                if (shipDiscount > baseShippingFee) shipDiscount = baseShippingFee;
+                shipDiscount = shipV.calculateShippingDiscount(subtotal, baseShippingFee);
             }
 
             double effectiveShippingFee = Math.max(0, baseShippingFee - shipDiscount);
@@ -1751,10 +1754,14 @@ public class BookstoreApp {
      */
     private static String buildOrderCancelMetaJson(Order o) {
         DataStore.CancelEligibility elig = DataStore.evaluateCustomerCancelEligibility(o);
+        DataStore.CancelEligibility retElig = DataStore.evaluateCustomerReturnEligibility(o);
         return String.format(
                 ",\"handedOverCarrier\":%b,\"cancelRequestStatus\":%s,\"cancelAdminNote\":%s," +
                 "\"refundStatus\":%s,\"refundAmount\":%.0f,\"formattedRefundAmount\":%s,\"refundAt\":%s," +
-                "\"canRequestCancel\":%b,\"cancelEligibilityCode\":%s,\"cancelEligibilityMessage\":%s",
+                "\"canRequestCancel\":%b,\"cancelEligibilityCode\":%s,\"cancelEligibilityMessage\":%s," +
+                "\"returnRequestStatus\":%s,\"returnType\":%s,\"returnReason\":%s," +
+                "\"returnRefundInfo\":%s,\"returnImages\":%s,\"returnAdminNote\":%s," +
+                "\"deliveredAt\":%s,\"canRequestReturn\":%b,\"returnEligibilityCode\":%s,\"returnEligibilityMessage\":%s",
                 o.isHandedOverCarrier(),
                 escapeJson(o.getCancelRequestStatus()),
                 escapeJson(o.getCancelAdminNote()),
@@ -1764,7 +1771,17 @@ public class BookstoreApp {
                 escapeJson(o.getRefundAt()),
                 elig.isAllowed(),
                 escapeJson(elig.getCode()),
-                escapeJson(elig.getMessage())
+                escapeJson(elig.getMessage()),
+                escapeJson(o.getReturnRequestStatus()),
+                escapeJson(o.getReturnType()),
+                escapeJson(o.getReturnReason()),
+                escapeJson(o.getReturnRefundInfo()),
+                escapeJson(o.getReturnImages()),
+                escapeJson(o.getReturnAdminNote()),
+                escapeJson(o.getDeliveredAt()),
+                retElig.isAllowed(),
+                escapeJson(retElig.getCode()),
+                escapeJson(retElig.getMessage())
         );
     }
 
@@ -2273,6 +2290,97 @@ public class BookstoreApp {
         }
     }
 
+    /**
+     * API Khách hàng gửi yêu cầu hoàn hàng / hoàn tiền sau khi đã nhận đơn hàng (/api/orders/return)
+     */
+    static class ApiCustomerOrderReturnHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendResponse(exchange, 405, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Method Not Allowed\"}");
+                return;
+            }
+
+            User user = getAuthenticatedUser(exchange);
+            if (user == null) {
+                sendResponse(exchange, 401, "application/json; charset=UTF-8", "{\"success\":false,\"needLogin\":true,\"message\":\"Vui lòng đăng nhập!\"}");
+                return;
+            }
+
+            String body = readRequestBody(exchange);
+            String orderCode = extractJsonString(body, "orderCode");
+            String returnType = extractJsonString(body, "returnType");
+            String reason = extractJsonString(body, "reason");
+            String refundInfo = extractJsonString(body, "refundInfo");
+            String evidenceImages = extractJsonString(body, "evidenceImages");
+
+            if (orderCode == null || orderCode.trim().isEmpty()) {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Thiếu mã đơn hàng!\"}");
+                return;
+            }
+
+            DataStore.OrderResult result = DataStore.submitCustomerReturnRequest(
+                    orderCode, user.getUsername(), returnType, reason, refundInfo, evidenceImages);
+            int statusCode = result.isSuccess() ? 200 : 400;
+            Order ord = result.getOrder();
+            String json = String.format(
+                    "{\"success\":%b,\"code\":%s,\"message\":%s,\"orderStatus\":%s,\"returnRequestStatus\":%s}",
+                    result.isSuccess(),
+                    escapeJson(result.getCode()),
+                    escapeJson(result.getMessage()),
+                    escapeJson(ord != null ? ord.getOrderStatus() : ""),
+                    escapeJson(ord != null ? ord.getReturnRequestStatus() : "NONE")
+            );
+            sendResponse(exchange, statusCode, "application/json; charset=UTF-8", json);
+        }
+    }
+
+    /**
+     * API Admin Chấp nhận / Từ chối yêu cầu hoàn hàng của khách (/api/admin/orders/return-decision)
+     */
+    static class ApiAdminOrderReturnDecisionHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendResponse(exchange, 405, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Method Not Allowed\"}");
+                return;
+            }
+
+            User user = getAuthenticatedUser(exchange);
+            if (user == null || !"ADMIN".equalsIgnoreCase(user.getRole())) {
+                sendResponse(exchange, 403, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Bạn không có quyền thực hiện thao tác này!\"}");
+                return;
+            }
+
+            String body = readRequestBody(exchange);
+            String orderCode = extractJsonString(body, "orderCode");
+            String decision = extractJsonString(body, "decision");
+            String adminNote = extractJsonString(body, "adminNote");
+            boolean restoreStock = extractJsonBoolean(body, "restoreStock", true);
+
+            if (orderCode == null || orderCode.trim().isEmpty() || decision == null || decision.trim().isEmpty()) {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Thiếu mã đơn hàng hoặc quyết định xử lý!\"}");
+                return;
+            }
+
+            DataStore.OrderResult result = DataStore.processCustomerReturnDecision(
+                    orderCode, user.getUsername(), decision, adminNote, restoreStock);
+            int statusCode = result.isSuccess() ? 200 : 400;
+            Order ord = result.getOrder();
+            String json = String.format(
+                    "{\"success\":%b,\"message\":%s,\"orderStatus\":%s,\"returnRequestStatus\":%s,\"refundStatus\":%s,\"refundAmount\":%.0f,\"formattedRefundAmount\":%s}",
+                    result.isSuccess(),
+                    escapeJson(result.getMessage()),
+                    escapeJson(ord != null ? ord.getOrderStatus() : ""),
+                    escapeJson(ord != null ? ord.getReturnRequestStatus() : "NONE"),
+                    escapeJson(ord != null ? ord.getRefundStatus() : "NONE"),
+                    ord != null ? ord.getRefundAmount() : 0,
+                    escapeJson(ord != null ? ord.getFormattedRefundAmount() : "0 đ")
+            );
+            sendResponse(exchange, statusCode, "application/json; charset=UTF-8", json);
+        }
+    }
+
     // =========================================================================
     // API CHỨC NĂNG ĐÁNH GIÁ SÁCH (BOOK REVIEWS & RATINGS)
     // =========================================================================
@@ -2490,6 +2598,80 @@ public class BookstoreApp {
         }
     }
 
+    private static void handleCustomerImageUpload(HttpExchange exchange, User user, String subFolder, String prefix, String successMsg) throws IOException {
+        String body = readRequestBody(exchange);
+        String imageData = extractJsonString(body, "imageData");
+        if (imageData == null || imageData.trim().isEmpty()) {
+            Map<String, String> formData = parseQueryString(body);
+            imageData = formData.getOrDefault("imageData", "");
+        }
+        if (imageData == null || imageData.trim().isEmpty()) {
+            sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Vui lòng chọn tệp hình ảnh từ máy tính!\"}");
+            return;
+        }
+        try {
+            String base64Content = imageData.trim();
+            String ext = ".jpg";
+            if (base64Content.contains("data:image/png;base64,")) {
+                ext = ".png";
+                base64Content = base64Content.replace("data:image/png;base64,", "");
+            } else if (base64Content.contains("data:image/jpeg;base64,") || base64Content.contains("data:image/jpg;base64,")) {
+                ext = ".jpg";
+                base64Content = base64Content.replace("data:image/jpeg;base64,", "").replace("data:image/jpg;base64,", "");
+            } else if (base64Content.contains("data:image/webp;base64,")) {
+                ext = ".webp";
+                base64Content = base64Content.replace("data:image/webp;base64,", "");
+            } else if (base64Content.contains("data:image/gif;base64,")) {
+                ext = ".gif";
+                base64Content = base64Content.replace("data:image/gif;base64,", "");
+            } else if (base64Content.contains(";base64,")) {
+                base64Content = base64Content.substring(base64Content.indexOf(";base64,") + 8);
+            }
+
+            byte[] imageBytes = Base64.getDecoder().decode(base64Content.replaceAll("\\s+", ""));
+            if (imageBytes.length > 5 * 1024 * 1024) {
+                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Kích thước mỗi hình ảnh tối đa 5MB!\"}");
+                return;
+            }
+
+            String safeUser = user.getUsername().replaceAll("[^a-zA-Z0-9_-]", "").toLowerCase();
+            String filename = prefix + "_" + safeUser + "_" + System.currentTimeMillis() + "_" + (int)(Math.random() * 1000) + ext;
+            Path uploadDir = WEBAPP_DIR.resolve("uploads").resolve(subFolder);
+            if (!Files.exists(uploadDir)) {
+                Files.createDirectories(uploadDir);
+            }
+
+            Path filePath = uploadDir.resolve(filename);
+            Files.write(filePath, imageBytes);
+
+            String imageUrl = "/uploads/" + subFolder + "/" + filename;
+            sendResponse(exchange, 200, "application/json; charset=UTF-8",
+                    String.format("{\"success\":true,\"message\":%s,\"imageUrl\":%s}", escapeJson(successMsg), escapeJson(imageUrl)));
+        } catch (Exception e) {
+            System.err.println("⚠️ Lỗi xử lý tải ảnh (" + subFolder + "): " + e.getMessage());
+            sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Định dạng hình ảnh không hợp lệ!\"}");
+        }
+    }
+
+    /**
+     * API Tải ảnh minh chứng hoàn hàng (POST /api/orders/return-upload-image)
+     */
+    static class ApiUploadReturnImageHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendResponse(exchange, 405, "application/json", "{\"success\":false,\"message\":\"Method Not Allowed\"}");
+                return;
+            }
+            User user = getAuthenticatedUser(exchange);
+            if (user == null) {
+                sendResponse(exchange, 401, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Vui lòng đăng nhập để tải ảnh minh chứng!\"}");
+                return;
+            }
+            handleCustomerImageUpload(exchange, user, "returns", "return", "Tải ảnh minh chứng thành công!");
+        }
+    }
+
     /**
      * API Tải ảnh đính kèm đánh giá sản phẩm (POST /api/reviews/upload-image)
      */
@@ -2507,60 +2689,7 @@ public class BookstoreApp {
                 return;
             }
 
-            String body = readRequestBody(exchange);
-            String imageData = extractJsonString(body, "imageData");
-            if (imageData == null || imageData.trim().isEmpty()) {
-                Map<String, String> formData = parseQueryString(body);
-                imageData = formData.getOrDefault("imageData", "");
-            }
-
-            if (imageData == null || imageData.trim().isEmpty()) {
-                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Vui lòng chọn tệp hình ảnh từ máy tính!\"}");
-                return;
-            }
-
-            try {
-                String base64Content = imageData.trim();
-                String ext = ".jpg";
-                if (base64Content.contains("data:image/png;base64,")) {
-                    ext = ".png";
-                    base64Content = base64Content.replace("data:image/png;base64,", "");
-                } else if (base64Content.contains("data:image/jpeg;base64,") || base64Content.contains("data:image/jpg;base64,")) {
-                    ext = ".jpg";
-                    base64Content = base64Content.replace("data:image/jpeg;base64,", "").replace("data:image/jpg;base64,", "");
-                } else if (base64Content.contains("data:image/webp;base64,")) {
-                    ext = ".webp";
-                    base64Content = base64Content.replace("data:image/webp;base64,", "");
-                } else if (base64Content.contains("data:image/gif;base64,")) {
-                    ext = ".gif";
-                    base64Content = base64Content.replace("data:image/gif;base64,", "");
-                } else if (base64Content.contains(";base64,")) {
-                    base64Content = base64Content.substring(base64Content.indexOf(";base64,") + 8);
-                }
-
-                byte[] imageBytes = Base64.getDecoder().decode(base64Content.replaceAll("\\s+", ""));
-                if (imageBytes.length > 5 * 1024 * 1024) {
-                    sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Kích thước mỗi hình ảnh tối đa 5MB!\"}");
-                    return;
-                }
-
-                String safeUser = user.getUsername().replaceAll("[^a-zA-Z0-9_-]", "").toLowerCase();
-                String filename = "review_" + safeUser + "_" + System.currentTimeMillis() + "_" + (int)(Math.random() * 1000) + ext;
-                Path uploadDir = WEBAPP_DIR.resolve("uploads").resolve("reviews");
-                if (!Files.exists(uploadDir)) {
-                    Files.createDirectories(uploadDir);
-                }
-
-                Path filePath = uploadDir.resolve(filename);
-                Files.write(filePath, imageBytes);
-
-                String imageUrl = "/uploads/reviews/" + filename;
-                sendResponse(exchange, 200, "application/json; charset=UTF-8",
-                        String.format("{\"success\":true,\"message\":\"Tải ảnh đánh giá thành công!\",\"imageUrl\":%s}", escapeJson(imageUrl)));
-            } catch (Exception e) {
-                System.err.println("⚠️ Lỗi xử lý tải ảnh đánh giá: " + e.getMessage());
-                sendResponse(exchange, 400, "application/json; charset=UTF-8", "{\"success\":false,\"message\":\"Định dạng hình ảnh không hợp lệ!\"}");
-            }
+            handleCustomerImageUpload(exchange, user, "reviews", "review", "Tải ảnh đánh giá thành công!");
         }
     }
 

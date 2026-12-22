@@ -9602,6 +9602,19 @@ button, input {
     gap: 8px;
     transition: all 0.15s ease;
     box-sizing: border-box;
+    cursor: pointer;
+}
+
+.vcc-detail-hint {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-left: 2px;
+    flex-shrink: 0;
+    transition: color 0.15s ease;
+}
+
+.voucher-compact-card:hover .vcc-detail-hint {
+    color: #e05828;
 }
 
 .voucher-compact-card:hover {

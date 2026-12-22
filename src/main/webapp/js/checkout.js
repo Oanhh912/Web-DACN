@@ -586,13 +586,13 @@ function renderVoucherItemCard(v, category) {
     let actionBtn = '';
     if (isApplied) {
         actionBtn = `
-            <button type="button" class="btn-vcc applied" onclick="removeSingleVoucher('${category}')" title="Nhấn để hủy dùng mã này">
+            <button type="button" class="btn-vcc applied" onclick="event.stopPropagation(); removeSingleVoucher('${category}')" title="Nhấn để hủy dùng mã này">
                 <i class="fas fa-check"></i> Đang dùng
             </button>
         `;
     } else if (v.eligible) {
         actionBtn = `
-            <button type="button" class="btn-vcc ${isShip ? 'btn-vcc-ship' : 'btn-vcc-prod'}" onclick="applySingleVoucher('${category}', '${escapeHtml(v.code)}')">
+            <button type="button" class="btn-vcc ${isShip ? 'btn-vcc-ship' : 'btn-vcc-prod'}" onclick="event.stopPropagation(); applySingleVoucher('${category}', '${escapeHtml(v.code)}')">
                 Áp dụng
             </button>
         `;
@@ -602,30 +602,257 @@ function renderVoucherItemCard(v, category) {
             ? `Đơn hàng vượt mức tối đa ${formatVNCurrency(v.maxOrder)}`
             : `Cần thêm ${formatVNCurrency(v.missingAmount)} để đủ đơn tối thiểu ${formatVNCurrency(v.minOrder)}`;
         actionBtn = `
-            <button type="button" class="btn-vcc disabled" disabled title="${escapeHtml(disabledTitle)}">
+            <button type="button" class="btn-vcc disabled" disabled onclick="event.stopPropagation()" title="${escapeHtml(disabledTitle)}">
                 ${disabledLabel}
             </button>
         `;
     }
 
     return `
-        <div class="voucher-compact-card ${v.isBest ? 'is-best' : ''} ${isApplied ? 'is-applied' : ''} ${!v.eligible ? 'is-ineligible' : ''}">
+        <div class="voucher-compact-card ${v.isBest ? 'is-best' : ''} ${isApplied ? 'is-applied' : ''} ${!v.eligible ? 'is-ineligible' : ''}" onclick="openVoucherDetailModal('${escapeHtml(v.code)}', '${category}')" title="Nhấn vào mã để xem thông tin chi tiết">
             <div class="vcc-info-col">
                 <div class="vcc-row-top">
                     <span class="vcc-code ${isShip ? 'ship-code' : 'prod-code'}">${escapeHtml(v.code)}</span>
                     <span class="vcc-title" title="${escapeHtml(displayTitle)}">${escapeHtml(displayTitle)}</span>
+                    <i class="fas fa-circle-info vcc-detail-hint" title="Xem chi tiết mã"></i>
                     ${bestBadge}
                 </div>
                 <div class="vcc-row-bot">
                     ${condHtml}
                 </div>
             </div>
-            <div class="vcc-action-col">
+            <div class="vcc-action-col" onclick="event.stopPropagation()">
                 ${actionBtn}
             </div>
         </div>
     `;
 }
+
+/**
+ * Pop-up nhỏ hiển thị đầy đủ thông tin chi tiết của mã giảm giá khi khách hàng nhấn vào mã
+ */
+function ensureVoucherDetailModal() {
+    if (!document.getElementById('voucherDetailModalStyles')) {
+        const style = document.createElement('style');
+        style.id = 'voucherDetailModalStyles';
+        style.textContent = `
+            .vd-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(2px); z-index: 10040; display: none; align-items: center; justify-content: center; padding: 16px; }
+            .vd-dialog { background: #fff; width: 100%; max-width: 440px; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 44px rgba(15, 23, 42, 0.24); animation: vdPopIn 0.16s ease-out; }
+            @keyframes vdPopIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+            .vd-header { padding: 15px 18px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+            .vd-header.is-ship { background: linear-gradient(135deg, #f0fdf4 0%, #fff 100%); border-bottom-color: #bbf7d0; }
+            .vd-header.is-prod { background: linear-gradient(135deg, #fff7ed 0%, #fff 100%); border-bottom-color: #fed7aa; }
+            .vd-code-pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; letter-spacing: 0.5px; padding: 4px 10px; border-radius: 6px; }
+            .vd-code-pill.is-ship { background: #bbf7d0; color: #166534; }
+            .vd-code-pill.is-prod { background: #fed7aa; color: #9a3412; }
+            .vd-copy-btn { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 6px; padding: 4px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+            .vd-copy-btn:hover { background: #f1f5f9; }
+            .vd-close-btn { border: none; background: transparent; font-size: 20px; color: #64748b; cursor: pointer; line-height: 1; padding: 2px 6px; }
+            .vd-body { padding: 16px 18px; }
+            .vd-title { margin: 0 0 6px; font-size: 15.5px; font-weight: 800; color: #0f172a; line-height: 1.4; }
+            .vd-desc { margin: 0 0 14px; font-size: 13px; color: #475569; line-height: 1.5; }
+            .vd-specs { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+            .vd-spec-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; font-size: 12.5px; }
+            .vd-spec-lbl { color: #64748b; flex-shrink: 0; }
+            .vd-spec-val { color: #0f172a; font-weight: 600; text-align: right; }
+            .vd-status-box { margin-top: 12px; padding: 9px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+            .vd-status-box.ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+            .vd-status-box.warn { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+            .vd-footer { padding: 12px 18px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px; }
+            .vd-btn-close { padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; }
+            .vd-btn-action { padding: 8px 16px; border-radius: 8px; border: none; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+            .vd-btn-action.prod { background: #ea580c; }
+            .vd-btn-action.ship { background: #16a34a; }
+            .vd-btn-action.remove { background: #dc2626; }
+            .vd-btn-action:disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; }
+        `;
+        document.head.appendChild(style);
+    }
+
+    if (document.getElementById('checkoutVoucherDetailModal')) return;
+    const modal = document.createElement('div');
+    modal.id = 'checkoutVoucherDetailModal';
+    modal.className = 'vd-backdrop';
+    modal.innerHTML = `
+        <div class="vd-dialog" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
+            <div class="vd-header" id="vdModalHeader">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="vd-code-pill" id="vdCodePill">CODE</span>
+                    <button type="button" class="vd-copy-btn" id="vdCopyCodeBtn"><i class="fas fa-copy"></i> Sao chép</button>
+                </div>
+                <button type="button" class="vd-close-btn" onclick="closeVoucherDetailModal()" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="vd-body">
+                <div id="vdCategoryTag" style="font-size:11.5px; font-weight:700; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.4px;"></div>
+                <h4 class="vd-title" id="vdTitle"></h4>
+                <p class="vd-desc" id="vdDesc"></p>
+                <div class="vd-specs" id="vdSpecs"></div>
+                <div class="vd-status-box" id="vdStatusBox"></div>
+            </div>
+            <div class="vd-footer">
+                <button type="button" class="vd-btn-close" onclick="closeVoucherDetailModal()">Đóng</button>
+                <button type="button" class="vd-btn-action" id="vdActionBtn"></button>
+            </div>
+        </div>
+    `;
+    modal.addEventListener('click', closeVoucherDetailModal);
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            const el = document.getElementById('checkoutVoucherDetailModal');
+            if (el && el.style.display === 'flex') closeVoucherDetailModal();
+        }
+    });
+    document.body.appendChild(modal);
+}
+
+function formatVoucherDateVN(dateStr) {
+    if (!dateStr || !String(dateStr).trim()) return '';
+    const p = String(dateStr).trim().substring(0, 10).split('-');
+    if (p.length === 3) return `${p[2]}/${p[1]}/${p[0]}`;
+    return dateStr;
+}
+
+function getCleanVoucherTitle(v) {
+    let displayTitle = (v.title || '').trim();
+    if (!displayTitle || displayTitle.includes('?')) {
+        const c = (v.code || '').toUpperCase();
+        if (c === 'BTSPN35') displayTitle = 'Ưu đãi đặc biệt giảm 35.000đ';
+        else if (c === 'BTSPN25') displayTitle = 'Ưu đãi đặc biệt giảm 25.000đ';
+        else if (c === 'BTSPN50') displayTitle = 'Ưu đãi đặc biệt giảm 50.000đ';
+        else if (c === 'FREESHIP29K') displayTitle = 'Miễn phí vận chuyển 29.000đ';
+        else if (c === 'FREESHIP') displayTitle = 'Miễn phí vận chuyển toàn quốc';
+        else displayTitle = v.discountType === 'PERCENT'
+            ? `Giảm ${v.discountValue}%`
+            : `Giảm ${formatVNCurrency(v.discountValue || 0)}`;
+    }
+    return displayTitle;
+}
+
+function openVoucherDetailModal(code, category) {
+    if (!code) return;
+    ensureVoucherDetailModal();
+
+    const targetCat = category || (isShippingVoucher({ code: code }) ? 'SHIPPING' : 'PRODUCT');
+    const evaluatedList = getSortedVouchers(targetCat);
+    const v = evaluatedList.find(item => (item.code || '').toUpperCase() === String(code).toUpperCase())
+        || (checkoutState.allVouchers || []).find(item => (item.code || '').toUpperCase() === String(code).toUpperCase());
+
+    if (!v) return;
+
+    const isShip = isShippingVoucher(v);
+    const catKey = isShip ? 'SHIPPING' : 'PRODUCT';
+    const appliedCode = isShip
+        ? (checkoutState.appliedShippingVoucher ? checkoutState.appliedShippingVoucher.code : '')
+        : (checkoutState.appliedProductVoucher ? checkoutState.appliedProductVoucher.code : '');
+    const isApplied = appliedCode === v.code;
+
+    const header = document.getElementById('vdModalHeader');
+    header.className = 'vd-header ' + (isShip ? 'is-ship' : 'is-prod');
+
+    const pill = document.getElementById('vdCodePill');
+    pill.className = 'vd-code-pill ' + (isShip ? 'is-ship' : 'is-prod');
+    pill.innerHTML = `<i class="fas ${isShip ? 'fa-truck-fast' : 'fa-ticket'}"></i> ${escapeHtml(v.code)}`;
+
+    document.getElementById('vdCopyCodeBtn').onclick = function() {
+        copyToClipboard(v.code);
+    };
+
+    const catTag = document.getElementById('vdCategoryTag');
+    catTag.style.color = isShip ? '#15803d' : '#ea580c';
+    catTag.textContent = isShip ? 'Mã giảm phí vận chuyển' : 'Mã giảm giá sản phẩm';
+
+    const title = getCleanVoucherTitle(v);
+    const desc = (v.description && !v.description.includes('?')) ? v.description : title;
+    document.getElementById('vdTitle').textContent = title;
+    document.getElementById('vdDesc').textContent = desc;
+
+    const discountText = v.discountType === 'PERCENT'
+        ? `Giảm ${v.discountValue || 0}%` + (v.maxDiscount > 0 ? ` (tối đa ${formatVNCurrency(v.maxDiscount)})` : '')
+        : `Giảm trực tiếp ${formatVNCurrency(v.discountValue || 0)}`;
+
+    const minOrder = Number(v.minOrder ?? v.minOrderAmount ?? 0);
+    const maxOrder = Number(v.maxOrder ?? v.maxOrderAmount ?? 0);
+    let orderRangeText = 'Áp dụng cho mọi giá trị đơn hàng';
+    if (minOrder > 0 && maxOrder > 0) {
+        orderRangeText = `Từ ${formatVNCurrency(minOrder)} đến ${formatVNCurrency(maxOrder)}`;
+    } else if (minOrder > 0) {
+        orderRangeText = `Đơn tối thiểu ${formatVNCurrency(minOrder)}`;
+    } else if (maxOrder > 0) {
+        orderRangeText = `Đơn tối đa ${formatVNCurrency(maxOrder)}`;
+    }
+
+    const sDate = formatVoucherDateVN(v.startDate);
+    const eDate = formatVoucherDateVN(v.endDate);
+    let validityText = 'Đang có hiệu lực';
+    if (sDate && eDate) validityText = `${sDate} – ${eDate}`;
+    else if (eDate) validityText = `Đến hết ${eDate}`;
+    else if (sDate) validityText = `Từ ${sDate}`;
+
+    const uLimit = Number(v.usageLimit || 0);
+    const uUsed = Number(v.usedCount || 0);
+    const usageText = uLimit > 0
+        ? `Còn ${Math.max(0, uLimit - uUsed)} / ${uLimit} lượt`
+        : 'Không giới hạn lượt dùng';
+
+    const actualSave = Number(v.actualDiscount || 0);
+    const saveRowHtml = isShip && (checkoutState.subtotal || 0) >= 250000
+        ? `<div class="vd-spec-row"><span class="vd-spec-lbl">Giảm trên đơn này:</span><span class="vd-spec-val" style="color:#0284c7;">Đơn đã Freeship (> 250.000đ)</span></div>`
+        : `<div class="vd-spec-row"><span class="vd-spec-lbl">Ưu đãi ước tính:</span><span class="vd-spec-val" style="color:#16a34a;">-${formatVNCurrency(actualSave)}</span></div>`;
+
+    document.getElementById('vdSpecs').innerHTML = `
+        <div class="vd-spec-row"><span class="vd-spec-lbl">Mức giảm:</span><span class="vd-spec-val">${escapeHtml(discountText)}</span></div>
+        ${saveRowHtml}
+        <div class="vd-spec-row"><span class="vd-spec-lbl">Điều kiện đơn hàng:</span><span class="vd-spec-val">${escapeHtml(orderRangeText)}</span></div>
+        <div class="vd-spec-row"><span class="vd-spec-lbl">Thời gian áp dụng:</span><span class="vd-spec-val">${escapeHtml(validityText)}</span></div>
+        <div class="vd-spec-row"><span class="vd-spec-lbl">Số lượt còn lại:</span><span class="vd-spec-val">${escapeHtml(usageText)}</span></div>
+    `;
+
+    const statusBox = document.getElementById('vdStatusBox');
+    if (v.tooLow) {
+        statusBox.className = 'vd-status-box warn';
+        statusBox.innerHTML = `<i class="fas fa-circle-exclamation"></i> <span>Đơn hàng hiện tại còn thiếu <strong>${formatVNCurrency(v.missingAmount)}</strong> để đạt mức tối thiểu ${formatVNCurrency(minOrder)}.</span>`;
+    } else if (v.tooHigh) {
+        statusBox.className = 'vd-status-box warn';
+        statusBox.innerHTML = `<i class="fas fa-circle-exclamation"></i> <span>Đơn hàng hiện tại vượt quá mức tối đa ${formatVNCurrency(maxOrder)} của mã này.</span>`;
+    } else {
+        statusBox.className = 'vd-status-box ok';
+        statusBox.innerHTML = `<i class="fas fa-circle-check"></i> <span>Đơn hàng hiện tại (${formatVNCurrency(checkoutState.subtotal || 0)}) đủ điều kiện áp dụng mã này.</span>`;
+    }
+
+    const actionBtn = document.getElementById('vdActionBtn');
+    if (isApplied) {
+        actionBtn.disabled = false;
+        actionBtn.className = 'vd-btn-action remove';
+        actionBtn.innerHTML = '<i class="fas fa-xmark"></i> Gỡ mã đang dùng';
+        actionBtn.onclick = async function() {
+            closeVoucherDetailModal();
+            await removeSingleVoucher(catKey);
+        };
+    } else if (v.eligible !== false) {
+        actionBtn.disabled = false;
+        actionBtn.className = 'vd-btn-action ' + (isShip ? 'ship' : 'prod');
+        actionBtn.innerHTML = '<i class="fas fa-check"></i> Áp dụng mã này';
+        actionBtn.onclick = async function() {
+            closeVoucherDetailModal();
+            await applySingleVoucher(catKey, v.code);
+        };
+    } else {
+        actionBtn.disabled = true;
+        actionBtn.className = 'vd-btn-action';
+        actionBtn.innerHTML = v.tooHigh ? 'Vượt giá trị tối đa' : 'Chưa đủ điều kiện';
+        actionBtn.onclick = null;
+    }
+
+    document.getElementById('checkoutVoucherDetailModal').style.display = 'flex';
+}
+
+function closeVoucherDetailModal() {
+    const el = document.getElementById('checkoutVoucherDetailModal');
+    if (el) el.style.display = 'none';
+}
+
+window.openVoucherDetailModal = openVoucherDetailModal;
+window.closeVoucherDetailModal = closeVoucherDetailModal;
 
 /**
  * BƯỚC 4A: Áp dụng mã từ ô nhập bàn phím duy nhất dùng chung cho cả 2 loại mã
@@ -825,7 +1052,12 @@ function updateAppliedVoucherBanners() {
     if (checkoutState.appliedShippingVoucher) {
         if (shipBanner) shipBanner.style.display = 'flex';
         if (shipCodeEl) shipCodeEl.textContent = checkoutState.appliedShippingVoucher.code;
-        if (shipTitleEl) shipTitleEl.textContent = 'Đã giảm ' + formatVNCurrency(checkoutState.shippingDiscountAmount) + ' phí ship';
+        if (shipTitleEl) {
+            const baseShip = (checkoutState.subtotal || 0) >= 250000 ? 0 : 30000;
+            shipTitleEl.textContent = (baseShip === 0 && (checkoutState.shippingDiscountAmount || 0) === 0)
+                ? 'Đơn đã Freeship (> 250.000đ)'
+                : ('Đã giảm ' + formatVNCurrency(checkoutState.shippingDiscountAmount) + ' phí ship');
+        }
         if (shipStatusEl) {
             shipStatusEl.innerHTML = `<span style="color: #0284c7; font-weight: 700;"><i class="fas fa-check-circle"></i> Đã áp dụng: ${checkoutState.appliedShippingVoucher.code}</span>`;
         }

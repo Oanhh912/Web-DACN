@@ -351,6 +351,13 @@
                     tagClass: 'tag-order-cancel',
                     typeName: 'Yêu cầu hủy đơn'
                 };
+            case 'ORDER_RETURN':
+                return {
+                    icon: 'fas fa-rotate-left',
+                    badgeClass: 'badge-stock-low',
+                    tagClass: 'tag-stock-low',
+                    typeName: 'Yêu cầu hoàn hàng'
+                };
             case 'REVIEW_NEW':
                 return {
                     icon: 'fas fa-star',

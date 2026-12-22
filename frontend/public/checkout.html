@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đặt Hàng & Thanh Toán - Bookora | Tiệm Sách Tri Thức</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/style.css?v=20261123_neat">
+    <link rel="stylesheet" href="/css/style.css?v=20261219_vpopup">
     <!-- Bookora Brand Favicon -->
     <!-- Bookora Brand Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261112">
@@ -255,7 +255,7 @@
 
                                 <!-- Banner mã sản phẩm đã áp dụng -->
                                 <div id="appliedProductBanner" class="applied-voucher-banner" style="display: none;">
-                                    <div class="av-info">
+                                    <div class="av-info" style="cursor: pointer;" title="Nhấn để xem chi tiết mã" onclick="openVoucherDetailModal(document.getElementById('appliedProductCode').textContent, 'PRODUCT')">
                                         <i class="fas fa-circle-check"></i>
                                         <div>
                                             <strong id="appliedProductCode">MÃ SẢN PHẨM</strong>
@@ -281,7 +281,7 @@
 
                                 <!-- Banner mã vận chuyển đã áp dụng -->
                                 <div id="appliedShippingBanner" class="applied-voucher-banner shipping-applied-banner" style="display: none;">
-                                    <div class="av-info">
+                                    <div class="av-info" style="cursor: pointer;" title="Nhấn để xem chi tiết mã" onclick="openVoucherDetailModal(document.getElementById('appliedShippingCode').textContent, 'SHIPPING')">
                                         <i class="fas fa-circle-check"></i>
                                         <div>
                                             <strong id="appliedShippingCode">FREESHIP</strong>
@@ -514,6 +514,6 @@
 
     <!-- Scripts -->
     <script src="/js/app.js?v=20261123_buynow"></script>
-    <script src="/js/checkout.js?v=20261123_buynow"></script>
+    <script src="/js/checkout.js?v=20261219_vpopup"></script>
 </body>
 </html>

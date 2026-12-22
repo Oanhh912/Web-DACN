@@ -268,6 +268,7 @@
 
     <script src="/js/app.js?v=20260927_checkout"></script>
     <script src="/js/customer-cancel-modal.js?v=20261202_cancelrules"></script>
+    <script src="/js/customer-return-modal.js?v=20261219_ret3d"></script>
     <script>
         let currentOrderData = null;
 
@@ -336,10 +337,56 @@
 
             const status = (order.orderStatus || 'CHO_XAC_NHAN').toUpperCase();
             const reqStatus = (order.cancelRequestStatus || 'NONE').toUpperCase();
+            const retStatus = (order.returnRequestStatus || 'NONE').toUpperCase();
             const handedOver = Boolean(order.handedOverCarrier);
 
             if (reqBanner) {
-                if (status !== 'DA_HUY' && reqStatus === 'PENDING') {
+                if (status === 'DA_HOAN_HANG') {
+                    reqBanner.style.display = 'block';
+                    reqBanner.style.background = '#fffbeb';
+                    reqBanner.style.border = '1px solid #fde68a';
+                    reqBanner.style.color = '#92400e';
+                    const isEx = (order.returnType || '').toUpperCase() === 'EXCHANGE';
+                    const resBadge = isEx
+                        ? `<div style="margin-top:8px;display:inline-flex;align-items:center;gap:6px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:5px 10px;border-radius:6px;font-size:12.5px;font-weight:700;"><i class="fas fa-arrows-rotate"></i> Đã chấp nhận đổi sản phẩm mới 1-1</div>`
+                        : `<div style="margin-top:8px;display:inline-flex;align-items:center;gap:6px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:5px 10px;border-radius:6px;font-size:12.5px;font-weight:700;"><i class="fas fa-rotate-left"></i> Đã hoàn tiền: ${order.formattedRefundAmount || order.formattedTotal}</div>`;
+                    reqBanner.innerHTML = `
+                        <div style="display:flex; align-items:flex-start; gap:12px;">
+                            <i class="fas fa-rotate-left" style="font-size:20px; margin-top:2px;"></i>
+                            <div>
+                                <div style="font-weight:700; font-size:14.5px;">Đơn hàng đã hoàn tất yêu cầu hoàn hàng</div>
+                                <div style="font-size:13.5px; margin-top:4px;">Lý do: <em>${order.returnReason || ''}</em></div>
+                                ${order.returnAdminNote ? `<div style="font-size:13px; margin-top:4px;">Phản hồi Admin: <strong>${order.returnAdminNote}</strong></div>` : ''}
+                                ${resBadge}
+                            </div>
+                        </div>`;
+                } else if (status !== 'DA_HUY' && retStatus === 'PENDING') {
+                    reqBanner.style.display = 'block';
+                    reqBanner.style.background = '#fffbeb';
+                    reqBanner.style.border = '1px solid #fde68a';
+                    reqBanner.style.color = '#92400e';
+                    reqBanner.innerHTML = `
+                        <div style="display:flex; align-items:flex-start; gap:12px;">
+                            <i class="fas fa-hourglass-half" style="font-size:20px; margin-top:2px;"></i>
+                            <div>
+                                <div style="font-weight:700; font-size:14.5px;">Yêu cầu hoàn hàng (${(order.returnType || '').toUpperCase() === 'EXCHANGE' ? 'Đổi sản phẩm mới' : 'Trả hàng &amp; hoàn tiền'}) đang chờ Admin xử lý</div>
+                                <div style="font-size:13.5px; margin-top:4px;">Lý do bạn gửi: <em>${order.returnReason || ''}</em></div>
+                            </div>
+                        </div>`;
+                } else if (status !== 'DA_HUY' && retStatus === 'REJECTED') {
+                    reqBanner.style.display = 'block';
+                    reqBanner.style.background = '#fff1f2';
+                    reqBanner.style.border = '1px solid #fecdd3';
+                    reqBanner.style.color = '#be123c';
+                    reqBanner.innerHTML = `
+                        <div style="display:flex; align-items:flex-start; gap:12px;">
+                            <i class="fas fa-circle-xmark" style="font-size:20px; margin-top:2px;"></i>
+                            <div>
+                                <div style="font-weight:700; font-size:14.5px;">Yêu cầu hoàn hàng đã bị Admin từ chối</div>
+                                <div style="font-size:13.5px; margin-top:4px;">Lý do từ chối: <strong>${order.returnAdminNote || 'Không đủ điều kiện hoàn hàng theo chính sách.'}</strong></div>
+                            </div>
+                        </div>`;
+                } else if (status !== 'DA_HUY' && reqStatus === 'PENDING') {
                     reqBanner.style.display = 'block';
                     reqBanner.style.background = '#fffbeb';
                     reqBanner.style.border = '1px solid #fde68a';
@@ -418,6 +465,10 @@
                 document.getElementById('step3').classList.add('step-done');
                 document.getElementById('line3').classList.add('line-done');
                 document.getElementById('step4').classList.add('step-done');
+            } else if (status === 'DA_HOAN_HANG') {
+                statusBadge.innerHTML = '<span style="background: #fef3c7; color: #b45309; padding: 6px 12px; border-radius: 9999px;"><i class="fas fa-rotate-left"></i> Đã hoàn hàng</span>';
+                banner.style.display = 'none';
+                timelineCard.style.display = 'none';
             } else if (status === 'DA_HUY') {
                 statusBadge.innerHTML = '<span style="background: #fee2e2; color: #991b1b; padding: 6px 12px; border-radius: 9999px;"><i class="fas fa-ban"></i> Đã hủy</span>';
                 banner.style.display = 'block';
@@ -473,15 +524,32 @@
                     </div>`;
             } else if (status === 'HOAN_THANH' || status === 'DA_GIAO') {
                 cancelWrap.style.display = 'block';
-                cancelWrap.innerHTML = `
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <span style="font-size:12.5px; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; padding:6px 12px; border-radius:8px; font-weight:600;">
-                            <i class="fas fa-circle-check"></i> Đã giao thành công — không thể hủy đơn
-                        </span>
-                        <a href="/contact" style="background:#d97706; color:#fff; padding:7px 14px; border-radius:8px; font-size:12.5px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                            <i class="fas fa-rotate-left"></i> Yêu cầu trả hàng / hoàn tiền
-                        </a>
-                    </div>`;
+                const retElig = typeof validateCustomerReturnEligibility === 'function'
+                    ? validateCustomerReturnEligibility(order)
+                    : { allowed: retStatus !== 'PENDING', code: 'ELIGIBLE', message: '' };
+                if (retStatus === 'PENDING') {
+                    cancelWrap.innerHTML = `
+                        <button type="button" onclick="requestReturnOrder()" style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d; padding:8px 16px; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-hourglass-half"></i> Đang chờ Admin duyệt hoàn hàng
+                        </button>`;
+                } else if (retElig.allowed) {
+                    cancelWrap.innerHTML = `
+                        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                            <span style="font-size:12.5px; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; padding:6px 12px; border-radius:8px; font-weight:600;">
+                                <i class="fas fa-circle-check"></i> Đã giao thành công — hỗ trợ hoàn hàng trong 3 ngày
+                            </span>
+                            <button type="button" onclick="requestReturnOrder()" style="background:#d97706; color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                                <i class="fas fa-rotate-left"></i> Yêu cầu hoàn hàng / hoàn tiền
+                            </button>
+                        </div>`;
+                } else {
+                    cancelWrap.innerHTML = `
+                        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                            <span style="font-size:12.5px; color:#64748b; background:#f1f5f9; border:1px solid #cbd5e1; padding:6px 12px; border-radius:8px; font-weight:600;">
+                                <i class="fas fa-clock"></i> Đã quá thời hạn hoàn hàng 3 ngày kể từ khi nhận hàng
+                            </span>
+                        </div>`;
+                }
             } else {
                 cancelWrap.style.display = 'none';
             }
@@ -519,6 +587,26 @@
             }
             document.getElementById('totShipping').textContent = order.formattedShipping;
             document.getElementById('totGrandTotal').textContent = order.formattedTotal;
+        }
+
+        function requestReturnOrder() {
+            if (!currentOrderData) return;
+            if (typeof validateCustomerReturnEligibility === 'function') {
+                const elig = validateCustomerReturnEligibility(currentOrderData);
+                if (!elig.allowed) {
+                    if (typeof showToast === 'function') {
+                        showToast(elig.message, 'error');
+                    } else {
+                        alert(elig.message);
+                    }
+                    return;
+                }
+            }
+            if (typeof openCustomerReturnOrderModal === 'function') {
+                openCustomerReturnOrderModal(currentOrderData, async () => {
+                    await loadOrder();
+                });
+            }
         }
 
         function requestCancelOrder() {
